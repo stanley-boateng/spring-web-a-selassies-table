@@ -34,7 +34,8 @@ public class BookingService {
      * Creates a booking once per Idempotency-Key. A retry with the same key and request gets the
      * original booking back instead of a second one.
      *
-     * @throws InvalidRequestException if the start is in the past or after the last seating
+     * @throws InvalidRequestException if the start is in the past, more than 90 days ahead or
+     *     after the last seating
      * @see IdempotentBookingCreator#create for the refusals that depend on the key and the table
      */
     public BookingCreation create(IdempotencyKey idempotencyKey, BookingRequest request) {

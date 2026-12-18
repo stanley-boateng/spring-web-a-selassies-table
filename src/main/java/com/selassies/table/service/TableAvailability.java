@@ -34,8 +34,8 @@ public class TableAvailability {
     /**
      * Free tables big enough for the party, smallest first so the best fit leads the list.
      *
-     * @throws com.selassies.table.exception.InvalidRequestException if the time is in the past
-     *         or after the last seating
+     * @throws com.selassies.table.exception.InvalidRequestException if the time is in the past,
+     *         more than 90 days ahead or after the last seating
      */
     public List<TableResponse> freeTables(AvailabilityQuery query) {
         seatingPolicy.checkBookable(query.date(), query.time());

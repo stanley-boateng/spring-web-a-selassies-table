@@ -51,9 +51,13 @@ wrong. Three things were done about that:
   | The atomic swap removed from cancel | `BookingServiceTest`: a lost cancel race recorded a second `CANCELLED` event |
   | The smallest-first sort removed from availability | `AvailabilityApiTest.listsSmallerTableFirst_WhenItWasAddedAfterBiggerOnes` |
   | The date comparison removed from `Seating.overlaps` | `SeatingTest` |
+  | The table check removed from the legacy update | `ReservationUpdateApiTest` |
+  | The legacy update allowed to overlap any reservation | `SlotClashApiTest.refusesLegacyMove_WhenAnotherReservationHoldsTheSlot` |
 
-- **Mutation testing (PIT) has not been run.** It would make the checks above systematic
-  across the whole codebase. It is the next step if the team adopts it.
+- **Mutation testing (PIT) was run once, by hand, outside the build.** It killed 143 of 149
+  mutants. Two survivors were real gaps in the legacy update path, now covered by the last
+  two rows above. The rest are listed under Limits. PIT is not part of `mvn verify`; adding
+  it is the next step if the team adopts it.
 
 ## Limits
 
@@ -64,7 +68,15 @@ wrong. Three things were done about that:
 - **The starter's tests were kept as they were.** `TableApiTest` and `ReservationApiTest` keep
   the starter's naming and layout, and all 13 still pass, so the legacy routes answer
   successful requests as before.
-  The one added legacy test follows the starter file's style.
+  The one test added to `ReservationApiTest` follows that file's style. Later tests of the
+  legacy routes, in `ReservationUpdateApiTest` and `SlotClashApiTest`, use the new style.
+- **Four mutants from the PIT run are still not caught.** None is a missing business rule:
+  - In `BookingRepository`, the failed path of the atomic swap is only reached in a race.
+  - In `SlotGuard`, removing the unlock goes unnoticed while each test thread takes the lock
+    once.
+  - `Reservation.getPhone` is never asserted.
+  - In `GlobalExceptionHandler`, the lambda that picks the innermost field name never runs on
+    a path with two names.
 - **The OpenAPI tests check the documented contract, not the running server.** The served spec
   and `docs/openapi.json` are compared on every run. Swagger UI itself was not opened during
   this work.

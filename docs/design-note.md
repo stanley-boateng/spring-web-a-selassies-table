@@ -132,8 +132,9 @@ is the snapshot taken at that moment.
 
 What each error means on `POST /api/bookings`:
 
-- **400:** missing, blank or too-long `Idempotency-Key`; bad input; a start in the past; or a
-  start after the last seating. Each comes with detail for the field concerned.
+- **400:** missing, blank or too-long `Idempotency-Key`; bad input, including a party size
+  that is not 1 to 20; a start in the past; a date more than 90 days ahead; or a start after
+  the last seating. Each comes with detail for the field concerned.
 - **404:** the table does not exist.
 - **409 `SLOT_TAKEN`:** the table is already booked for an overlapping time.
 - **409 `REQUEST_IN_PROGRESS`:** the same key is still being processed. Sent with
@@ -287,8 +288,8 @@ that are free for that seating and big enough for the party, smallest fitting ta
 
 **Rules:**
 
-- The same checks as a booking: a date and time not in the past, a start no later than
-  22:00, a party size of at least 1. Bad input returns **400** with field detail. The time is
+- The same checks as a booking: a date and time not in the past, a date no more than 90 days
+  ahead, a start no later than 22:00, a party size from 1 to 20. Bad input returns **400** with field detail. The time is
   written `HH:mm`, as in a booking.
 - When no table fits, the answer is **200 with an empty list**, not 404: the search worked and
   found nothing, which is the host's cue to offer another time.
@@ -342,8 +343,8 @@ in one run so that a race that slips through occasionally still shows up.
 
 **Coverage:** the target is 100% of statements and branches, measured with JaCoCo. Coverage
 only shows what the tests never reached; the evidence that the tests check behaviour is that
-each one fails when its rule is removed. The final coverage figure and anything left
-uncovered will be reported honestly in the README.
+each one fails when its rule is removed. The measured figures, and what the tests still do
+not prove, are in the [coverage note](coverage-note.md).
 
 ## 9. Known gaps
 
