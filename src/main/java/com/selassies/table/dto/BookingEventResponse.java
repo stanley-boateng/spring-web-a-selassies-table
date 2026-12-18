@@ -1,0 +1,13 @@
+package com.selassies.table.dto;
+
+import com.selassies.table.model.BookingEvent;
+import com.selassies.table.model.BookingEventType;
+import java.time.Instant;
+
+public record BookingEventResponse(BookingEventType type, Instant at, BookingResponse booking) {
+
+    public static BookingEventResponse from(BookingEvent event) {
+        return new BookingEventResponse(event.type(), event.at(),
+                BookingResponse.from(event.booking()));
+    }
+}

@@ -1,5 +1,6 @@
 package com.selassies.table.model;
 
+import com.selassies.table.exception.BookingCancelledException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -20,6 +21,27 @@ public record Booking(
                                     int partySize, String guestName, String phone) {
         return new Booking(null, tableId, date, time, partySize, guestName, phone,
                 BookingStatus.CONFIRMED);
+    }
+
+    public boolean isCancelled() {
+        return status == BookingStatus.CANCELLED;
+    }
+
+    public Booking cancelled() {
+        return new Booking(id, tableId, date, time, partySize, guestName, phone,
+                BookingStatus.CANCELLED);
+    }
+
+    /**
+     * Returns this booking if it is still live.
+     *
+     * @throws BookingCancelledException if it was cancelled
+     */
+    public Booking requireConfirmed() {
+        if (isCancelled()) {
+            throw new BookingCancelledException(id);
+        }
+        return this;
     }
 
     public Seating seating() {

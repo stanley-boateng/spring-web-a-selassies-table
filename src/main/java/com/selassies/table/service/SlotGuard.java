@@ -62,7 +62,7 @@ public class SlotGuard {
     }
 
     private boolean isTaken(Seating seating, Predicate<Reservation> isMoving) {
-        boolean heldByBooking = bookings.findByDate(seating.date()).stream()
+        boolean heldByBooking = bookings.findConfirmedByDate(seating.date()).stream()
                 .map(Booking::seating)
                 .anyMatch(seating::overlaps);
         boolean heldByReservation = reservations.findByDate(seating.date()).stream()

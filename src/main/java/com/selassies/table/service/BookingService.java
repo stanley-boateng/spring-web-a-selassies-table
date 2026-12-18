@@ -1,35 +1,33 @@
 package com.selassies.table.service;
 
+import com.selassies.table.dto.BookingEventResponse;
 import com.selassies.table.dto.BookingRequest;
 import com.selassies.table.dto.BookingResponse;
-import com.selassies.table.exception.IdempotencyKeyReusedException;
+import com.selassies.table.exception.BookingCancelledException;
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
-import com.selassies.table.exception.RequestInProgressException;
 import com.selassies.table.model.Booking;
 import com.selassies.table.model.IdempotencyKey;
-import com.selassies.table.model.IdempotencyRecord;
+import com.selassies.table.repository.BookingHistory;
 import com.selassies.table.repository.BookingRepository;
-import com.selassies.table.repository.IdempotencyRepository;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 @Service
 public class BookingService {
 
-    private final BookingRepository bookings;
-    private final IdempotencyRepository idempotencyRecords;
     private final SeatingPolicy seatingPolicy;
-    private final BookingDesk bookingDesk;
+    private final IdempotentBookingCreator creator;
+    private final BookingRepository bookings;
+    private final BookingHistory history;
 
-    public BookingService(BookingRepository bookings, IdempotencyRepository idempotencyRecords,
-                          SeatingPolicy seatingPolicy, BookingDesk bookingDesk) {
-        this.bookings = bookings;
-        this.idempotencyRecords = idempotencyRecords;
+    public BookingService(SeatingPolicy seatingPolicy, IdempotentBookingCreator creator,
+                          BookingRepository bookings, BookingHistory history) {
         this.seatingPolicy = seatingPolicy;
-        this.bookingDesk = bookingDesk;
+        this.creator = creator;
+        this.bookings = bookings;
+        this.history = history;
     }
 
     /**
@@ -37,81 +35,50 @@ public class BookingService {
      * original booking back instead of a second one.
      *
      * @throws InvalidRequestException if the start is in the past or after the last seating
-     * @throws IdempotencyKeyReusedException if the key was used with a different request
-     * @throws RequestInProgressException if a request with the key is still being processed
-     * @throws NotFoundException if the table does not exist
-     * @throws com.selassies.table.exception.PartyTooLargeException if the party does not fit
+     * @see IdempotentBookingCreator#create for the refusals that depend on the key and the table
      */
     public BookingCreation create(IdempotencyKey idempotencyKey, BookingRequest request) {
-        Booking requestedBooking = toRequestedBooking(request);
+        Booking requestedBooking = Booking.confirmed(request.tableId(), request.date(),
+                request.time(), request.partySize(), request.guestName(), request.phone());
         seatingPolicy.checkBookable(requestedBooking.date(), requestedBooking.time());
-        IdempotencyRecord claim =
-                IdempotencyRecord.inProgress(idempotencyKey.value(), requestedBooking);
-        Optional<IdempotencyRecord> previous = idempotencyRecords.saveIfAbsent(claim);
-        if (previous.isEmpty()) {
-            return placeClaimed(claim);
-        }
-        return retry(previous.get(), claim);
+        return creator.create(idempotencyKey, requestedBooking);
     }
 
     /**
-     * Returns one booking.
+     * Returns one live booking.
+     *
+     * @throws NotFoundException if no booking has the id
+     * @throws BookingCancelledException if the booking was cancelled
+     */
+    public BookingResponse get(Long id) {
+        return BookingResponse.from(bookings.getById(id).requireConfirmed());
+    }
+
+    /** Returns the confirmed bookings of one date, earliest seating first. */
+    public List<BookingResponse> list(LocalDate date) {
+        return bookings.findConfirmedByDate(date).stream().map(BookingResponse::from).toList();
+    }
+
+    /**
+     * Cancels a booking; nothing is removed. Cancelling again changes nothing and adds no event.
      *
      * @throws NotFoundException if no booking has the id
      */
-    public BookingResponse get(Long id) {
-        return BookingResponse.from(find(id));
-    }
-
-    /** Returns the bookings of one date, earliest seating first. */
-    public List<BookingResponse> list(LocalDate date) {
-        return bookings.findByDate(date).stream().map(BookingResponse::from).toList();
-    }
-
-    private BookingCreation retry(IdempotencyRecord previous, IdempotencyRecord claim) {
-        if (!previous.matches(claim.requestedBooking())) {
-            throw new IdempotencyKeyReusedException(previous.key());
+    public void cancel(Long id) {
+        Booking booking = bookings.getById(id);
+        Booking cancelled = booking.cancelled();
+        if (!booking.isCancelled() && bookings.replace(booking, cancelled)) {
+            history.recordCancelled(cancelled);
         }
-        if (previous.isInProgress()) {
-            throw new RequestInProgressException(previous.key());
-        }
-        if (previous.isFailed()) {
-            return placeAgain(previous, claim);
-        }
-        return BookingCreation.replayed(BookingResponse.from(find(previous.bookingId())));
-    }
-
-    /** Nothing was saved last time, so running the request again is safe. */
-    private BookingCreation placeAgain(IdempotencyRecord failed, IdempotencyRecord claim) {
-        if (!idempotencyRecords.replace(failed, claim)) {
-            throw new RequestInProgressException(claim.key());
-        }
-        return placeClaimed(claim);
     }
 
     /**
-     * Places the booking for a claimed key. The key ends COMPLETED or, on any failure, FAILED:
-     * the finally block makes sure no error, expected or not, leaves it IN_PROGRESS, where
-     * every retry would get 409 for ever. The error itself still reaches the caller.
+     * Returns everything that happened to a booking, oldest first, cancelled or not.
+     *
+     * @throws NotFoundException if no booking has the id
      */
-    private BookingCreation placeClaimed(IdempotencyRecord claim) {
-        IdempotencyRecord outcome = claim.failed();
-        try {
-            Booking saved = bookingDesk.place(claim.requestedBooking());
-            outcome = claim.completed(saved.id());
-            return BookingCreation.created(BookingResponse.from(saved));
-        } finally {
-            idempotencyRecords.save(outcome);
-        }
-    }
-
-    private Booking find(Long id) {
-        return bookings.findById(id)
-                .orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
-    }
-
-    private static Booking toRequestedBooking(BookingRequest request) {
-        return Booking.confirmed(request.tableId(), request.date(), request.time(),
-                request.partySize(), request.guestName(), request.phone());
+    public List<BookingEventResponse> history(Long id) {
+        bookings.getById(id);
+        return history.eventsOf(id).stream().map(BookingEventResponse::from).toList();
     }
 }

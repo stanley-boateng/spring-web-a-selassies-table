@@ -1,5 +1,6 @@
 package com.selassies.table.web;
 
+import com.selassies.table.exception.BookingCancelledException;
 import com.selassies.table.exception.IdempotencyKeyReusedException;
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
@@ -45,6 +46,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException ex) {
         return respond(ApiError.of(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage()));
+    }
+
+    @ExceptionHandler(BookingCancelledException.class)
+    public ResponseEntity<ApiError> cancelled(BookingCancelledException ex) {
+        return respond(ApiError.of(HttpStatus.GONE, "BOOKING_CANCELLED", ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -129,6 +129,18 @@ class BookingApiTest {
                 .andExpect(jsonPath("$.code").value("KEY_REUSED"));
     }
 
+    @Test
+    void answersGone_OnRetry_WhenBookingWasCancelledSince() throws Exception {
+        String key = newIdempotencyKey();
+        postBooking(key, BOOKING);
+        mockMvc.perform(delete("/api/bookings/1"));
+
+        ResultActions result = postBooking(key, BOOKING);
+
+        result.andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("BOOKING_CANCELLED"));
+    }
+
     private ResultActions postBooking(String idempotencyKey, String body) throws Exception {
         return mockMvc.perform(BookingRequests.postBooking(idempotencyKey, body));
     }

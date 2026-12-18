@@ -1,5 +1,6 @@
 package com.selassies.table.repository;
 
+import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.model.Booking;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -22,15 +23,32 @@ public class BookingRepository {
         return saved;
     }
 
-    /** The bookings of one date, earliest seating first. */
-    public List<Booking> findByDate(LocalDate date) {
+    /** The confirmed bookings of one date, earliest seating first. */
+    public List<Booking> findConfirmedByDate(LocalDate date) {
         return store.values().stream()
                 .filter(booking -> booking.date().equals(date))
+                .filter(booking -> !booking.isCancelled())
                 .sorted(Comparator.comparing(Booking::time).thenComparing(Booking::id))
                 .toList();
     }
 
-    public Optional<Booking> findById(Long id) {
-        return Optional.ofNullable(store.get(id));
+    /**
+     * Returns the booking, confirmed or cancelled.
+     *
+     * @throws NotFoundException if no booking has the id
+     */
+    public Booking getById(Long id) {
+        return Optional.ofNullable(store.get(id))
+                .orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
+    }
+
+    /**
+     * Swaps the booking for its replacement only if the stored one is still {@code expected}, as
+     * one atomic step.
+     *
+     * @return whether the swap happened
+     */
+    public boolean replace(Booking expected, Booking replacement) {
+        return store.replace(expected.id(), expected, replacement);
     }
 }

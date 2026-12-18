@@ -9,14 +9,17 @@ import com.selassies.table.TestClocks;
 import com.selassies.table.dto.BookingRequest;
 import com.selassies.table.exception.RequestInProgressException;
 import com.selassies.table.model.Booking;
+import com.selassies.table.model.BookingEvent;
+import com.selassies.table.model.BookingEventType;
 import com.selassies.table.model.IdempotencyKey;
 import com.selassies.table.model.IdempotencyRecord;
+import com.selassies.table.repository.BookingHistory;
 import com.selassies.table.repository.BookingRepository;
-import com.selassies.table.repository.DiningTableRepository;
 import com.selassies.table.repository.IdempotencyRepository;
-import com.selassies.table.repository.ReservationRepository;
+import com.selassies.table.repository.InMemoryBookingHistory;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -68,12 +71,23 @@ class BookingServiceTest {
         assertThrows(RequestInProgressException.class, () -> sut.create(key, request()));
     }
 
+    @Test
+    void recordsNoCancelledEvent_OnCancel_WhenAnotherCancelWonTheRace() {
+        BookingHistory history = new InMemoryBookingHistory(TestClocks.restaurantClock());
+        BookingService sut = BookingServices.build(new LosingSwapBookingRepository(),
+                new IdempotencyRepository(), history);
+        Long id = sut.create(newKey(), request()).booking().id();
+
+        sut.cancel(id);
+
+        assertEquals(List.of(BookingEventType.CREATED),
+                history.eventsOf(id).stream().map(BookingEvent::type).toList());
+    }
+
     private static BookingService serviceWith(BookingRepository bookings,
                                               IdempotencyRepository idempotencyRecords) {
-        SlotGuard slotGuard = new SlotGuard(bookings, new ReservationRepository());
-        BookingDesk desk = new BookingDesk(new DiningTableRepository(), bookings, slotGuard);
-        SeatingPolicy policy = new SeatingPolicy(TestClocks.restaurantClock());
-        return new BookingService(bookings, idempotencyRecords, policy, desk);
+        BookingHistory history = new InMemoryBookingHistory(TestClocks.restaurantClock());
+        return BookingServices.build(bookings, idempotencyRecords, history);
     }
 
     private static IdempotencyKey newKey() {
@@ -111,6 +125,15 @@ class BookingServiceTest {
 
         @Override
         public boolean replace(IdempotencyRecord expected, IdempotencyRecord replacement) {
+            return false;
+        }
+    }
+
+    /** Behaves as if another request cancelled the booking a moment before this one. */
+    private static final class LosingSwapBookingRepository extends BookingRepository {
+
+        @Override
+        public boolean replace(Booking expected, Booking replacement) {
             return false;
         }
     }

@@ -70,7 +70,7 @@ class ConcurrentBookingTest {
             outcomes.addAll(runTogether(
                     () -> bookingService.create(key, bookingOn(date)),
                     () -> bookingService.create(key, bookingOn(date))));
-            storedPerRound.add(bookings.findByDate(date).size());
+            storedPerRound.add(bookings.findConfirmedByDate(date).size());
         }
 
         Set<Class<?>> allowed = Set.of(BookingCreation.class, RequestInProgressException.class);
@@ -89,7 +89,7 @@ class ConcurrentBookingTest {
             outcomesPerRound.add(namesOf(runTogether(
                     () -> bookingService.create(newKey(), bookingOn(date)),
                     () -> bookingService.create(newKey(), bookingOn(date)))));
-            storedPerRound.add(bookings.findByDate(date).size());
+            storedPerRound.add(bookings.findConfirmedByDate(date).size());
         }
 
         List<String> oneOfEach = List.of("BookingCreation", "SlotTakenException");
@@ -107,7 +107,7 @@ class ConcurrentBookingTest {
             List<Object> outcomes = runTogether(
                     () -> bookingService.create(newKey(), bookingOn(date)),
                     () -> reservationService.create(reservationOn(date)));
-            heldPerRound.add(bookings.findByDate(date).size()
+            heldPerRound.add(bookings.findConfirmedByDate(date).size()
                     + reservations.findByDate(date).size());
             refusedPerRound.add(outcomes.stream().filter(SlotTakenException.class::isInstance)
                     .count());

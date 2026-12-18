@@ -7,7 +7,7 @@
 | **1** | **A retried request creates a duplicate reservation** | A timeout on a diner's phone leaves a ghost booking holding a table: a no-show, or a table that could have been sold | Idempotency-Key (section 2) |
 | **2** | **The same slot can be booked twice, with no clear 409** | Two parties arrive for one table at a busy time | Clash check, 409 `SLOT_TAKEN` |
 | **3** | **Check-then-save is not atomic** | Two requests arriving together both get through, so #1 and #2 return under load | Atomic key store, and one lock around clash check-plus-save that the legacy writes share too (section 5) |
-| **4** | **History is lost** (hard `DELETE`, `PUT` overwrites) | A disputed booking cannot be reconstructed, which the owner asked for directly | Statuses, soft delete (`DELETE` marks a booking cancelled, nothing is removed from storage), a history log that is only added to, a log of rejected attempts. The legacy routes still lose history (section 9) |
+| **4** | **History is lost** (hard `DELETE`, `PUT` overwrites) | A disputed booking cannot be reconstructed, which the owner asked for directly | Statuses, soft delete (`DELETE` marks a booking cancelled, nothing is removed from storage), a history log that is only added to. The legacy routes still lose history (section 9) |
 | **5** | **There is no booking length** | Bookings at 19:00 and 19:15 on one table do not count as a clash, so the fix for #2 is weak | Fixed 2-hour seating, last seating at 22:00 |
 | **6** | **Party size is not checked against seats** | Six guests on a two-seat table, found out at the door | A basic rule: **422 `PARTY_TOO_LARGE`** |
 | **7** | **Deleting a table leaves its reservations behind** | Guests confirmed for a table that does not exist | Not covered: legacy route, must stay unchanged (section 9) |
@@ -73,7 +73,8 @@ repository interface, so moving it to a database changes one class and nothing e
 
 - **Booking** (decided: a new resource at `/api/bookings`, kept apart from the legacy
   `/api/reservations`): `id`, `tableId`, `date`, `time`, `partySize`, `guestName`, `phone`,
-  `status`, `createdAt`. Bookings are the retry-safe, history-keeping path; reservations are the
+  `status`. When it was made is the time of its `CREATED` event in `/history`, so it is stored
+  once. Bookings are the retry-safe, history-keeping path; reservations are the
   path the current app depends on. Keeping them apart means the new guarantees hold for every
   booking, with no "it depends whether the client sent a key".
 - **Status:** `CONFIRMED` or `CANCELLED`, and nothing else. A booking always means a real
@@ -81,14 +82,14 @@ repository interface, so moving it to a database changes one class and nothing e
   Waitlist states live on their own resource (section 6).
 - **BookingEvent:** `bookingId`, `type` (`CREATED`, `CANCELLED`), `at`, and a snapshot of the
   booking. Events are only ever added, never changed, and this is the history.
-- **RejectedAttempt:** `idempotencyKey`, `at`, `outcome` (`SLOT_TAKEN`, `TABLE_NOT_FOUND`,
-  `PARTY_TOO_LARGE`, `KEY_REUSED`), and the request as received. This answers the dispute "I
-  booked and got an error": the restaurant can see exactly what was asked for, when, and why it
-  was refused. Only refusals after input validation are recorded (404, 409 `SLOT_TAKEN`, 422).
-  A 400 is not: there is no valid request to record. The log has **no limit** in this version
-  and grows until a restart; it holds personal data (section 9).
-- **History storage:** `BookingEvent` and `RejectedAttempt` are written through a dedicated
-  history repository interface. Today it is backed by memory, like the rest of the starter;
+- **Refused requests are not kept (decided).** An earlier draft logged every refused request
+  with the guest's name and phone. It was dropped: the owner asked for the history of
+  *bookings*, a refused guest already gets a clear 409 or 422 at the moment it happens, nobody
+  could read the log, and it kept personal data of people who never became guests. If the
+  owner later wants to know how many parties were turned away, that can be added as its own
+  log, without names and phones, beside the booking feature.
+- **History storage:** `BookingEvent` is written through a dedicated history repository
+  interface. Today it is backed by memory, like the rest of the starter;
   moving history to a database means replacing that one implementation.
 - **IdempotencyRecord:** `key`, the fingerprint, `state` (`IN_PROGRESS`, `COMPLETED` or
   `FAILED`), and `bookingId` once completed. Section 5 explains the states.
@@ -190,7 +191,7 @@ current clients or tests.
 | 2 | K, B again (a retry) | Finds K `COMPLETED` with a matching fingerprint, loads the booking | **201**, same body, `Idempotent-Replayed: true` | **Still 1 booking, 1 event** |
 | 3 | K, a different body | Fingerprint does not match | **422 `KEY_REUSED`** | Unchanged |
 | 4 | K while step 1 is still running | Finds K `IN_PROGRESS` | **409** with `Retry-After: 1`, so the app retries | Unchanged |
-| 5 | K, B after step 1 failed (404, 409 or 422 `PARTY_TOO_LARGE`) | Step 1 recorded a `RejectedAttempt` and marked K `FAILED`. The fingerprint matches, so the request runs from scratch: nothing was created, so that is safe | Whatever a fresh run gives (201 if the slot has freed up) | A booking only if this run succeeds; otherwise one more `RejectedAttempt` |
+| 5 | K, B after step 1 failed (404, 409 or 422 `PARTY_TOO_LARGE`) | Step 1 marked K `FAILED`. The fingerprint matches, so the request runs from scratch: nothing was created, so that is safe | Whatever a fresh run gives (201 if the slot has freed up) | A booking only if this run succeeds |
 | 6 | K, a different body, after step 1 failed | Finds K `FAILED`; fingerprint does not match | **422 `KEY_REUSED`** | Unchanged |
 | 7 | K, B after the booking from step 1 was cancelled | Finds K `COMPLETED`, loads the booking, sees it is `CANCELLED` | **410 `BOOKING_CANCELLED`** | Unchanged: the booking stays cancelled |
 | 8 | K, B after step 1 hit an unexpected error (for example a bug or an out-of-memory error between storing K and saving) | Step 1 marked K `FAILED` on its way out, then let the error through. The fingerprint matches, so the request runs from scratch | Whatever a fresh run gives | As step 5 |
@@ -343,10 +344,6 @@ uncovered will be reported honestly in the README.
   past midnight, and a booking on the next morning does not see it as a clash.
 - **Deleting a table.** `DELETE /api/tables/{id}` can delete a table that still has confirmed
   bookings or reservations. Changing it would change a route the app depends on.
-- **Personal data in the rejected-attempts log.** It keeps guest names and phone numbers for
-  requests that never became bookings. In this version it has no limit and is lost on restart.
-  A production system should delete entries after a fixed period (for example 30 days) and
-  restrict who can read them.
 - **No authentication.** Anyone who can reach the API can create, read and cancel bookings and
   read history, including phone numbers. That is the starter's existing state; production would
   need staff and app credentials before go-live.
