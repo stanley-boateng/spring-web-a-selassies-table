@@ -32,9 +32,17 @@ public record BookingRequest(
      */
     public static final int MAX_PARTY_SIZE = 20;
 
-    private static final String PHONE_PATTERN = "\\+?[0-9 ]{7,20}";
-    private static final String PHONE_RULE =
-            "must be 7 to 20 digits or spaces, optionally after a +";
+    /**
+     * The phone is how the restaurant reaches a guest, so it must look diallable from Accra: a
+     * national number (0, then a network or area code that never starts with 0) or an
+     * international one (+, then a country code, which never starts with 0). 7 to 15 digits
+     * in all, the E.164 maximum, with single spaces between them. It does not prove the number
+     * exists.
+     */
+    private static final String PHONE_PATTERN =
+            "0[1-9](?: ?[0-9]){5,13}|\\+[1-9](?: ?[0-9]){6,14}";
+    private static final String PHONE_RULE = "must be 7 to 15 digits, starting with 0 and a"
+            + " non-zero digit, or with + and a country code; single spaces are allowed";
 
     public BookingRequest {
         guestName = strip(guestName);

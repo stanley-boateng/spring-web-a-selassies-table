@@ -32,6 +32,8 @@ class BookingRulesApiTest {
     private static final int MAX_KEY_LENGTH = 255;
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_PARTY_SIZE = 20;
+    private static final String PHONE_RULE = "must be 7 to 15 digits, starting with 0 and a"
+            + " non-zero digit, or with + and a country code; single spaces are allowed";
 
     @Autowired
     private MockMvc mockMvc;
@@ -145,8 +147,7 @@ class BookingRulesApiTest {
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 
         result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fields.phone")
-                        .value("must be 7 to 20 digits or spaces, optionally after a +"));
+                .andExpect(jsonPath("$.fields.phone").value(PHONE_RULE));
     }
 
     @Test
@@ -157,6 +158,55 @@ class BookingRulesApiTest {
 
         result.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.phone").exists());
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenPhoneHasFewestDigitsAllowed() throws Exception {
+        String body = BOOKING.replace("0200000000", "0201234");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenPhoneHasMostDigitsAllowed() throws Exception {
+        String body = BOOKING.replace("0200000000", "+233200000000000");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenPhoneHasMoreDigitsThanAllowed() throws Exception {
+        String body = BOOKING.replace("0200000000", "+2332000000000000");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phone").value(PHONE_RULE));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unrealisticPhones")
+    void rejectsBooking_OnPost_WhenPhoneIsNotARealisticNumber(String reason, String phone)
+            throws Exception {
+        String body = BOOKING.replace("0200000000", phone);
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phone").value(PHONE_RULE));
+    }
+
+    static Stream<Arguments> unrealisticPhones() {
+        return Stream.of(
+                Arguments.of("all zeros", "0000000"),
+                Arguments.of("no leading 0 or +", "2001234567"),
+                Arguments.of("country code starting with 0", "+0201234567"),
+                Arguments.of("two spaces in a row", "020  000 0000"),
+                Arguments.of("spaces padding two digits", "1     2"));
     }
 
     @Test

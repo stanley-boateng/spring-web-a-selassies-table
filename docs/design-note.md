@@ -352,16 +352,17 @@ not prove, are in the [coverage note](coverage-note.md).
   need a shared store (section 5).
 - **Legacy history.** A legacy `PUT` overwrites a reservation and a legacy `DELETE` removes it,
   so the legacy path still loses history. Only bookings keep it.
-- **Legacy rules.** Legacy reservations do not get the key, party-size, past-date or
+- **Legacy rules.** Legacy reservations do not get the key, party-size, phone-format, past-date or
   last-seating rules, so the current app keeps working. A legacy reservation after 22:00 runs
   past midnight, and a booking on the next morning does not see it as a clash.
 - **Deleting a table.** `DELETE /api/tables/{id}` can delete a table that still has confirmed
   bookings or reservations. Changing it would change a route the app depends on.
 - **No authentication.** Anyone who can reach the API can create, read and cancel bookings and
   read history, including phone numbers. That is the starter's existing state; production would
-  need staff and app credentials before go-live.
+  need staff and app credentials before go-live. Until then the API must not be exposed beyond
+  localhost.
 - **No limits on stored keys.** Idempotency keys are kept until restart (section 2). Guest
-  name (100 characters) and phone (7 to 20 digits or spaces) are bounded, so one request
+  name (100 characters) and phone (7 to 15 digits) are bounded, so one request
   cannot store an unbounded value. Legacy reservations and tables are bounded too: text up to
   100 characters, party size and seats up to 20.
 - **Little operational logging.** Only unexpected faults (500) are logged. Keys marked

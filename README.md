@@ -69,7 +69,7 @@ invalid input and is empty otherwise:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid or missing field (named in `fields`), a body that is not JSON, a name over 100 characters, a phone that is not 7 to 20 digits or spaces, a party size that is not 1 to 20, a time in the past, a date more than 90 days ahead, a time after the 22:00 last seating |
+| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid or missing field (named in `fields`), a body that is not JSON, a name over 100 characters, a phone that is not 7 to 15 digits starting with 0 or + and a country code, a party size that is not 1 to 20, a time in the past, a date more than 90 days ahead, a time after the 22:00 last seating |
 | 404 | `NOT_FOUND` | No such table, booking or path |
 | 405 | `METHOD_NOT_ALLOWED` | The path does not take this verb; `Allow` lists those it does |
 | 409 | `SLOT_TAKEN` | The table is booked within two hours of this time |
@@ -144,7 +144,7 @@ is a snapshot, and the booking response is what decides. [Design note, section 7
 
 ## Tests
 
-166 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+174 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
 tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
 check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
 number does and does not prove.
@@ -165,3 +165,7 @@ number does and does not prove.
 Single instance only; the legacy routes still lose history and skip the new rules; deleting a
 table can strand its bookings; no authentication; idempotency keys are never expired. Each is
 explained in the [design note, section 9](docs/design-note.md).
+
+**Run it on localhost only.** No route checks who is calling, and bookings hold guests' names
+and phone numbers. Do not expose the API beyond localhost (no public host, port forward or
+shared network) until authentication exists.
