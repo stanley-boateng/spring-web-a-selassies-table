@@ -21,7 +21,7 @@ class ExceptionCauseTest {
 
         @Test
         void keepsCause_WhenCreatedWithOne() {
-            String expectedMessage = new BookingCancelledException(7L).getMessage();
+            String expectedMessage = "Booking 7 was cancelled";
 
             BookingCancelledException sut = new BookingCancelledException(7L, CAUSE);
 
@@ -36,7 +36,8 @@ class ExceptionCauseTest {
 
         @Test
         void keepsCause_WhenCreatedWithOne() {
-            String expectedMessage = new IdempotencyKeyReusedException(KEY).getMessage();
+            String expectedMessage =
+                    "Idempotency-Key key-1 was already used with a different request";
 
             IdempotencyKeyReusedException sut = new IdempotencyKeyReusedException(KEY, CAUSE);
 
@@ -91,7 +92,8 @@ class ExceptionCauseTest {
 
         @Test
         void keepsCause_WhenCreatedWithOne() {
-            String expectedMessage = new RequestInProgressException(KEY).getMessage();
+            String expectedMessage =
+                    "A request with Idempotency-Key key-1 is still being processed";
 
             RequestInProgressException sut = new RequestInProgressException(KEY, CAUSE);
 
@@ -107,7 +109,8 @@ class ExceptionCauseTest {
         @Test
         void keepsCause_WhenCreatedWithOne() {
             Seating seating = new Seating(2L, LocalDate.of(2026, 12, 24), LocalTime.of(19, 0));
-            String expectedMessage = new SlotTakenException(seating).getMessage();
+            String expectedMessage =
+                    "Table 2 is already booked within 2 hours of 19:00 on 2026-12-24";
 
             SlotTakenException sut = new SlotTakenException(seating, CAUSE);
 
