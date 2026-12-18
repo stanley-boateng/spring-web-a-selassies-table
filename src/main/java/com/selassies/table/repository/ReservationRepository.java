@@ -20,9 +20,9 @@ public class ReservationRepository {
 
     public ReservationRepository() {
         save(new Reservation(null, 2L, LocalDate.of(2026, 12, 12), LocalTime.of(19, 0), 4,
-                "Ama Owusu", "0244000111"));
+                "Sample Guest One", "0200000001"));
         save(new Reservation(null, 1L, LocalDate.of(2026, 12, 12), LocalTime.of(20, 0), 2,
-                "Kofi Mensah", "0201234567"));
+                "Sample Guest Two", "0200000002"));
     }
 
     /** Returns all reservations ordered by id. */

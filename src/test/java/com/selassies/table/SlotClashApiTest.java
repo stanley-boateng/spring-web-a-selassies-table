@@ -133,7 +133,7 @@ class SlotClashApiTest {
     void movesLegacyReservation_WhenOnlyItsOwnSeatingOverlaps() throws Exception {
         String laterOnSameTable = """
                 {"tableId":2,"date":"2026-12-12","time":"19:30","partySize":4,
-                 "guestName":"Ama Owusu","phone":"0244000111"}
+                 "guestName":"Sample Guest One","phone":"0200000001"}
                 """;
 
         ResultActions result = mockMvc.perform(put("/api/reservations/1")

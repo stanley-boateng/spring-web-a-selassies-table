@@ -23,13 +23,13 @@ import org.springframework.test.web.servlet.MockMvc;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ReservationApiTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
     private static final String BODY = """
             {"tableId":3,"date":"2026-12-24","time":"19:30","partySize":3,
-             "guestName":"Yaa Boateng","phone":"0209988776"}
+             "guestName":"Test Guest","phone":"0200000000"}
             """;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void listsReservations() throws Exception {
@@ -43,7 +43,12 @@ class ReservationApiTest {
         mockMvc.perform(get("/api/reservations").param("date", "2026-12-12"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void listsNoReservationsForADateWithoutAny() throws Exception {
         mockMvc.perform(get("/api/reservations").param("date", "2026-12-13"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
@@ -54,14 +59,15 @@ class ReservationApiTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/reservations/3")))
                 .andExpect(jsonPath("$.tableId").value(3))
-                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"));
+                .andExpect(jsonPath("$.guestName").value("Test Guest"))
+                .andExpect(jsonPath("$.phone").value("0200000000"));
     }
 
     @Test
     void getsAReservation() throws Exception {
         mockMvc.perform(get("/api/reservations/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.guestName").value("Ama Owusu"));
+                .andExpect(jsonPath("$.guestName").value("Sample Guest One"));
     }
 
     @Test
@@ -76,6 +82,12 @@ class ReservationApiTest {
     @Test
     void deletesAReservation() throws Exception {
         mockMvc.perform(delete("/api/reservations/1")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void findsNoReservationAfterItIsDeleted() throws Exception {
+        mockMvc.perform(delete("/api/reservations/1"));
+
         mockMvc.perform(get("/api/reservations/1")).andExpect(status().isNotFound());
     }
 

@@ -23,11 +23,11 @@ import org.springframework.test.web.servlet.MockMvc;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class TableApiTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
     private static final String BODY =
             "{\"label\":\"T5\",\"seats\":8,\"area\":\"Private room\"}";
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void listsTables() throws Exception {
@@ -66,6 +66,12 @@ class TableApiTest {
     @Test
     void deletesATable() throws Exception {
         mockMvc.perform(delete("/api/tables/4")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void findsNoTableAfterItIsDeleted() throws Exception {
+        mockMvc.perform(delete("/api/tables/4"));
+
         mockMvc.perform(get("/api/tables/4")).andExpect(status().isNotFound());
     }
 
