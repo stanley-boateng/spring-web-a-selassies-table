@@ -46,6 +46,9 @@ curl -i -X POST http://localhost:8080/api/bookings \
        "guestName": "Yaa Boateng", "phone": "0209988776"}'
 ```
 
+Set `date` to a day from today up to 90 days ahead. A date in the past, or further ahead,
+gets 400 instead of 201.
+
 Sending the same request again with the same `$KEY` returns the **same booking**, still 201, with
 `Idempotent-Replayed: true`. No second booking is made.
 
@@ -65,7 +68,7 @@ invalid input and is empty otherwise:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid or missing field (named in `fields`), a body that is not JSON, a name over 100 characters, a phone that is not 7 to 20 digits or spaces, a time in the past or after the 22:00 last seating |
+| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid or missing field (named in `fields`), a body that is not JSON, a name over 100 characters, a phone that is not 7 to 20 digits or spaces, a party size that is not 1 to 20, a time in the past, a date more than 90 days ahead, a time after the 22:00 last seating |
 | 404 | `NOT_FOUND` | No such table, booking or path |
 | 405 | `METHOD_NOT_ALLOWED` | The path does not take this verb; `Allow` lists those it does |
 | 409 | `SLOT_TAKEN` | The table is booked within two hours of this time |
@@ -89,12 +92,19 @@ invalid input and is empty otherwise:
 | GET | `/api/reservations/{id}` | Fetch one reservation |
 | POST | `/api/reservations` | Make a reservation |
 | PUT | `/api/reservations/{id}` | Change a reservation |
-| DELETE | `/api/reservations/{id}` | Cancel a reservation |
+| DELETE | `/api/reservations/{id}` | Delete a reservation for good; no record of it is kept |
 
-They behave as before, and the starter's tests for them all still pass. The OpenAPI spec now
-documents their real statuses too. **One deliberate change:** a legacy `POST` or `PUT` that would overlap a booking or another reservation on the
-same table now gets **409 `SLOT_TAKEN`**. Without it, the old routes could still double-book
-a table that the new feature had promised to someone. The design note (section 4) explains why
+Their successful responses are unchanged, and the starter's tests for them all still pass. The
+OpenAPI spec now documents their real statuses too. **Two deliberate changes:**
+
+- A legacy `POST` or `PUT` that would overlap a booking or another reservation on the same
+  table now gets **409 `SLOT_TAKEN`**.
+- Their errors now use the shared error shape shown above, with a `code` and a `fields` entry for
+  each invalid input. This includes a malformed value or a body that is not JSON (400), a
+  wrong verb (405) and a wrong media type (415), which keep their status.
+
+The first change matters most: without it, the old routes could still double-book a table
+that the new feature had promised to someone. The design note (section 4) explains why
 this change was worth making to a route the app depends on.
 
 ## Design rationale
@@ -133,7 +143,7 @@ is a snapshot, and the booking response is what decides. [Design note, section 7
 
 ## Tests
 
-112 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+120 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
 tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
 check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
 number does and does not prove.

@@ -14,8 +14,10 @@ public record Seating(Long tableId, LocalDate date, LocalTime start) {
     public static final Duration LENGTH = Duration.ofHours(2);
 
     /**
-     * Whether the two seatings need the same table at the same time. Seatings never cross
-     * midnight (the last one starts at 22:00), so only the same date is compared.
+     * Whether the two seatings need the same table at the same time. Only the same date is
+     * compared: a booking cannot cross midnight, because its last seating starts at 22:00. A
+     * legacy reservation is not held to that rule, so one starting after 22:00 is not seen to
+     * clash with a seating early the next morning (design note, section 9).
      */
     public boolean overlaps(Seating other) {
         return tableId.equals(other.tableId)

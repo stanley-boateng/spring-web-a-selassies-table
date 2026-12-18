@@ -2,12 +2,12 @@
 
 ## The numbers
 
-`mvn test` runs 112 tests and measures them with JaCoCo 0.8.14.
+`mvn test` runs 120 tests and measures them with JaCoCo 0.8.14.
 
 | Measure | Covered |
 | --- | --- |
-| Lines | 414 of 414 (100%) |
-| Branches | 72 of 72 (100%) |
+| Lines | 420 of 420 (100%) |
+| Branches | 74 of 74 (100%) |
 | Classes measured | 48 |
 
 The report is written to `target/site/jacoco/index.html`.
@@ -62,7 +62,8 @@ wrong. Three things were done about that:
   rare for 50 rounds would not show. The guarantee also holds only within one running instance
   (design note, section 9).
 - **The starter's tests were kept as they were.** `TableApiTest` and `ReservationApiTest` keep
-  the starter's naming and layout, and all 13 still pass, so the legacy routes behave as before.
+  the starter's naming and layout, and all 13 still pass, so the legacy routes answer
+  successful requests as before.
   The one added legacy test follows the starter file's style.
 - **The OpenAPI tests check the documented contract, not the running server.** The served spec
   and `docs/openapi.json` are compared on every run. Swagger UI itself was not opened during
