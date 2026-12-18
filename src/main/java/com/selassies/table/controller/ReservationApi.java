@@ -4,6 +4,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import com.selassies.table.dto.ReservationRequest;
 import com.selassies.table.dto.ReservationResponse;
+import com.selassies.table.model.Seating;
 import com.selassies.table.web.GlobalExceptionHandler.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -23,8 +24,8 @@ import org.springframework.http.ResponseEntity;
 @Tag(name = "Reservations (existing)")
 interface ReservationApi {
 
-    String SLOT_TAKEN = "SLOT_TAKEN: the table is held within two hours of this time by a"
-            + " booking or another reservation";
+    String SLOT_TAKEN = "SLOT_TAKEN: the table is held within " + Seating.HOURS
+            + " hours of this time by a booking or another reservation";
 
     @Operation(summary = "List reservations, optionally on one date")
     @ApiResponse(responseCode = "200", description = "The reservations")

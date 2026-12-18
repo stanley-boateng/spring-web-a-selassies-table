@@ -8,10 +8,13 @@ import java.time.LocalTime;
 public record Seating(Long tableId, LocalDate date, LocalTime start) {
 
     /**
-     * How long a party holds its table. An assumption on the owner's behalf, matching how tables
-     * are usually turned; to be confirmed by her.
+     * How long a party holds its table, in hours. An assumption on the owner's behalf, matching
+     * how tables are usually turned; to be confirmed by her.
      */
-    public static final Duration LENGTH = Duration.ofHours(2);
+    public static final int HOURS = 2;
+
+    /** {@link #HOURS} as a duration. */
+    public static final Duration LENGTH = Duration.ofHours(HOURS);
 
     /**
      * Whether the two seatings need the same table at the same time. Only the same date is

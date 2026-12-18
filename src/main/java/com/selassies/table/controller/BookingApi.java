@@ -6,6 +6,8 @@ import com.selassies.table.dto.BookingEventResponse;
 import com.selassies.table.dto.BookingRequest;
 import com.selassies.table.dto.BookingResponse;
 import com.selassies.table.model.IdempotencyKey;
+import com.selassies.table.model.Seating;
+import com.selassies.table.service.SeatingPolicy;
 import com.selassies.table.web.GlobalExceptionHandler.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,7 +30,7 @@ interface BookingApi {
                     + " and the first outcome is returned, never a second booking.",
             parameters = @Parameter(name = IdempotencyKey.HEADER, in = ParameterIn.HEADER,
                     required = true, description = "A new unique value, such as a UUID, per"
-                    + " booking attempt; 1 to 255 characters",
+                    + " booking attempt; 1 to " + IdempotencyKey.MAX_LENGTH + " characters",
                     schema = @Schema(type = "string", maxLength = IdempotencyKey.MAX_LENGTH)))
     @ApiResponse(responseCode = "201", description = "Booked, or a retry of a request that"
             + " already booked",
@@ -39,16 +41,17 @@ interface BookingApi {
                                 + " success",
                         schema = @Schema(type = "string", allowableValues = "true"))})
     @ApiResponse(responseCode = "400", description = "VALIDATION_FAILED: missing key, invalid"
-            + " field, body not JSON, party not 1 to 20, date in the past or over 90 days ahead,"
-            + " or start after 22:00; see fields",
+            + " field, body not JSON, party not 1 to " + BookingRequest.MAX_PARTY_SIZE
+            + ", date in the past or over " + SeatingPolicy.HORIZON_DAYS + " days ahead,"
+            + " or start after " + SeatingPolicy.LAST_SEATING_HOUR + ":00; see fields",
             content = @Content(mediaType = APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "NOT_FOUND: the table does not exist",
             content = @Content(mediaType = APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = ApiError.class)))
-    @ApiResponse(responseCode = "409", description = "SLOT_TAKEN: the table is booked within"
-            + " two hours of this time. REQUEST_IN_PROGRESS: the first request with this key is"
-            + " still running; retry after Retry-After seconds",
+    @ApiResponse(responseCode = "409", description = "SLOT_TAKEN: the table is booked within "
+            + Seating.HOURS + " hours of this time. REQUEST_IN_PROGRESS: the first request with"
+            + " this key is still running; retry after Retry-After seconds",
             headers = @Header(name = "Retry-After", description = "Sent with REQUEST_IN_PROGRESS",
                     schema = @Schema(type = "integer")),
             content = @Content(mediaType = APPLICATION_JSON_VALUE,

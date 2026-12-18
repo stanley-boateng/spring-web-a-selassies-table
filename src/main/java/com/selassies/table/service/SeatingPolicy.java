@@ -1,6 +1,7 @@
 package com.selassies.table.service;
 
 import com.selassies.table.exception.InvalidRequestException;
+import com.selassies.table.model.Seating;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,17 +16,22 @@ import org.springframework.stereotype.Component;
 @Component
 public class SeatingPolicy {
 
-    /**
-     * Every seating must end by midnight, so with a 2-hour seating the last one starts at 22:00.
-     * An assumption on the owner's behalf, to be confirmed by her.
-     */
-    static final LocalTime LAST_SEATING = LocalTime.of(22, 0);
+    private static final int HOURS_IN_A_DAY = 24;
 
     /**
-     * How far ahead a seating may be booked, counted from today. An assumption on the owner's
-     * behalf, to be confirmed by her.
+     * Every seating must end by midnight, so the last one starts one seating length before it:
+     * 22:00 for a 2-hour seating. An assumption on the owner's behalf, to be confirmed by her.
      */
-    static final Period BOOKING_HORIZON = Period.ofDays(90);
+    public static final int LAST_SEATING_HOUR = HOURS_IN_A_DAY - Seating.HOURS;
+
+    /**
+     * How many days ahead a seating may be booked, counted from today. An assumption on the
+     * owner's behalf, to be confirmed by her.
+     */
+    public static final int HORIZON_DAYS = 90;
+
+    static final LocalTime LAST_SEATING = LocalTime.of(LAST_SEATING_HOUR, 0);
+    static final Period BOOKING_HORIZON = Period.ofDays(HORIZON_DAYS);
 
     private final Clock restaurantClock;
 

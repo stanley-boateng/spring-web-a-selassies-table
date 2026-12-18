@@ -231,7 +231,7 @@
             }
           },
           "409" : {
-            "description" : "SLOT_TAKEN: the table is held within two hours of this time by a booking or another reservation",
+            "description" : "SLOT_TAKEN: the table is held within 2 hours of this time by a booking or another reservation",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -430,7 +430,7 @@
             }
           },
           "409" : {
-            "description" : "SLOT_TAKEN: the table is held within two hours of this time by a booking or another reservation",
+            "description" : "SLOT_TAKEN: the table is held within 2 hours of this time by a booking or another reservation",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -553,7 +553,7 @@
             }
           },
           "409" : {
-            "description" : "SLOT_TAKEN: the table is booked within two hours of this time. REQUEST_IN_PROGRESS: the first request with this key is still running; retry after Retry-After seconds",
+            "description" : "SLOT_TAKEN: the table is booked within 2 hours of this time. REQUEST_IN_PROGRESS: the first request with this key is still running; retry after Retry-After seconds",
             "headers" : {
               "Retry-After" : {
                 "description" : "Sent with REQUEST_IN_PROGRESS",

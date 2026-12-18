@@ -18,7 +18,7 @@ public class SlotTakenException extends RuntimeException {
 
     private static String messageFor(Seating seating) {
         return "Table " + seating.tableId() + " is already booked within "
-                + Seating.LENGTH.toHours() + " hours of "
+                + Seating.HOURS + " hours of "
                 + seating.start() + " on " + seating.date();
     }
 }
