@@ -10,8 +10,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -54,10 +56,19 @@ public class GlobalExceptionHandler {
                 .withFields(fields));
     }
 
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> missingParameter(MissingServletRequestParameterException ex) {
+        return badRequest(ex.getParameterName(), "is required");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> malformedParameter(MethodArgumentTypeMismatchException ex) {
+        return badRequest(ex.getName(), "has an invalid value: " + ex.getValue());
+    }
+
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ApiError> invalidRequest(InvalidRequestException ex) {
-        return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
-                .withFields(Map.of(ex.getField(), ex.getMessage())));
+        return badRequest(ex.getField(), ex.getMessage());
     }
 
     @ExceptionHandler(IdempotencyKeyReusedException.class)
@@ -83,6 +94,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
                 .body(body);
+    }
+
+    private static ResponseEntity<ApiError> badRequest(String field, String problem) {
+        return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
+                .withFields(Map.of(field, problem)));
     }
 
     private static ResponseEntity<ApiError> respond(ApiError body) {

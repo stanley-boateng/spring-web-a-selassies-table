@@ -4,6 +4,7 @@ import static com.selassies.table.BookingRequests.BOOKING;
 import static com.selassies.table.BookingRequests.newIdempotencyKey;
 import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,9 +69,9 @@ class BookingApiTest {
         postBooking(key, BOOKING);
         postBooking(key, BOOKING);
 
-        ResultActions result = postBooking(newIdempotencyKey(), BOOKING.replace("19:30", "12:00"));
+        ResultActions result = mockMvc.perform(get("/api/bookings").param("date", "2026-12-24"));
 
-        result.andExpect(jsonPath("$.id").value(2));
+        result.andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test

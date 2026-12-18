@@ -11,6 +11,8 @@ import com.selassies.table.model.IdempotencyKey;
 import com.selassies.table.model.IdempotencyRecord;
 import com.selassies.table.repository.BookingRepository;
 import com.selassies.table.repository.IdempotencyRepository;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -50,6 +52,20 @@ public class BookingService {
             return placeClaimed(claim);
         }
         return retry(previous.get(), claim);
+    }
+
+    /**
+     * Returns one booking.
+     *
+     * @throws NotFoundException if no booking has the id
+     */
+    public BookingResponse get(Long id) {
+        return BookingResponse.from(find(id));
+    }
+
+    /** Returns the bookings of one date, earliest seating first. */
+    public List<BookingResponse> list(LocalDate date) {
+        return bookings.findByDate(date).stream().map(BookingResponse::from).toList();
     }
 
     private BookingCreation retry(IdempotencyRecord previous, IdempotencyRecord claim) {

@@ -7,11 +7,17 @@ import com.selassies.table.service.BookingCreation;
 import com.selassies.table.service.BookingService;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -43,6 +49,17 @@ public class BookingController {
             response.header(REPLAYED_HEADER, Boolean.TRUE.toString());
         }
         return response.body(booking);
+    }
+
+    @GetMapping("/{id}")
+    public BookingResponse get(@PathVariable Long id) {
+        return bookingService.get(id);
+    }
+
+    @GetMapping
+    public List<BookingResponse> list(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return bookingService.list(date);
     }
 
     private static URI locationOf(BookingResponse booking) {

@@ -22,10 +22,11 @@ public class BookingRepository {
         return saved;
     }
 
+    /** The bookings of one date, earliest seating first. */
     public List<Booking> findByDate(LocalDate date) {
         return store.values().stream()
                 .filter(booking -> booking.date().equals(date))
-                .sorted(Comparator.comparing(Booking::id))
+                .sorted(Comparator.comparing(Booking::time).thenComparing(Booking::id))
                 .toList();
     }
 
