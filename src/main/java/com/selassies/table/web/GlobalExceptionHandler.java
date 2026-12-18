@@ -29,12 +29,16 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.InvalidFormatException;
 import tools.jackson.databind.exc.MismatchedInputException;
 
+/**
+ * Turns every exception that leaves a controller into an {@link ApiError} response, with the
+ * HTTP status that matches the failure.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /** Seconds a client should wait before retrying a request that is still being processed. */
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Seconds a client should wait before retrying a request that is still being processed. */
     static final String RETRY_AFTER_SECONDS = "1";
     private static final String BODY_FIELD = "body";
 
@@ -69,7 +73,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
-                .forEach(f -> fields.put(f.getField(), problemWith(f)));
+                .forEach(fieldError -> fields.put(fieldError.getField(), problemWith(fieldError)));
         return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
                 .withFields(fields));
     }
