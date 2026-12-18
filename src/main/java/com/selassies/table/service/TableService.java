@@ -44,7 +44,7 @@ public class TableService {
      * @throws NotFoundException if no table has the id
      */
     public TableResponse update(Long id, TableRequest request) {
-        find(id);
+        requireTable(id);
         DiningTable table = new DiningTable(id, request.label(), request.seats(), request.area());
         return toResponse(tables.save(table));
     }
@@ -55,13 +55,22 @@ public class TableService {
      * @throws NotFoundException if no table has the id
      */
     public void delete(Long id) {
-        find(id);
+        requireTable(id);
         tables.deleteById(id);
     }
 
     private DiningTable find(Long id) {
-        return tables.findById(id)
-                .orElseThrow(() -> new NotFoundException("Table " + id + " not found"));
+        return tables.findById(id).orElseThrow(() -> tableNotFound(id));
+    }
+
+    private void requireTable(Long id) {
+        if (!tables.existsById(id)) {
+            throw tableNotFound(id);
+        }
+    }
+
+    private static NotFoundException tableNotFound(Long id) {
+        return new NotFoundException("Table " + id + " not found");
     }
 
     static TableResponse toResponse(DiningTable table) {

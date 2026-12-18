@@ -83,7 +83,7 @@ public class BookingService {
      * @throws NotFoundException if no booking has the id
      */
     public List<BookingEventResponse> history(Long id) {
-        bookings.getById(id);
+        bookings.requireExists(id);
         return history.eventsOf(id).stream().map(BookingEventResponse::from).toList();
     }
 }

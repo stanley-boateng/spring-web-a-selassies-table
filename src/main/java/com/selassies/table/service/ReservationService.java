@@ -63,7 +63,7 @@ public class ReservationService {
      * @throws com.selassies.table.exception.SlotTakenException if the seating overlaps another
      */
     public ReservationResponse update(Long id, ReservationRequest request) {
-        find(id);
+        requireReservation(id);
         requireTable(request.tableId());
         Reservation reservation = toReservation(id, request);
         Reservation saved = slotGuard.moveIfFree(id, reservation.seating(),
@@ -77,13 +77,22 @@ public class ReservationService {
      * @throws NotFoundException if no reservation has the id
      */
     public void delete(Long id) {
-        find(id);
+        requireReservation(id);
         reservations.deleteById(id);
     }
 
     private Reservation find(Long id) {
-        return reservations.findById(id)
-                .orElseThrow(() -> new NotFoundException("Reservation " + id + " not found"));
+        return reservations.findById(id).orElseThrow(() -> reservationNotFound(id));
+    }
+
+    private void requireReservation(Long id) {
+        if (!reservations.existsById(id)) {
+            throw reservationNotFound(id);
+        }
+    }
+
+    private static NotFoundException reservationNotFound(Long id) {
+        return new NotFoundException("Reservation " + id + " not found");
     }
 
     private void requireTable(Long tableId) {

@@ -42,6 +42,11 @@ public class ReservationRepository {
         return Optional.ofNullable(store.get(id));
     }
 
+    /** Tells whether a reservation with this id exists. */
+    public boolean existsById(Long id) {
+        return store.containsKey(id);
+    }
+
     /**
      * Stores the reservation, assigning the next id when it has none and replacing any
      * reservation with the same id. Returns the stored copy.

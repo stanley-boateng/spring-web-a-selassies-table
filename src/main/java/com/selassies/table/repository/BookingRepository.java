@@ -43,8 +43,18 @@ public class BookingRepository {
      * @throws NotFoundException if no booking has the id
      */
     public Booking getById(Long id) {
-        return Optional.ofNullable(store.get(id))
-                .orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
+        return Optional.ofNullable(store.get(id)).orElseThrow(() -> bookingNotFound(id));
+    }
+
+    /**
+     * Checks that a booking, confirmed or cancelled, has this id.
+     *
+     * @throws NotFoundException if no booking has the id
+     */
+    public void requireExists(Long id) {
+        if (!store.containsKey(id)) {
+            throw bookingNotFound(id);
+        }
     }
 
     /**
@@ -55,5 +65,9 @@ public class BookingRepository {
      */
     public boolean replace(Booking expected, Booking replacement) {
         return store.replace(expected.id(), expected, replacement);
+    }
+
+    private static NotFoundException bookingNotFound(Long id) {
+        return new NotFoundException("Booking " + id + " not found");
     }
 }
