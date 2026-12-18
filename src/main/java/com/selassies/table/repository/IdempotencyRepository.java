@@ -31,8 +31,16 @@ public class IdempotencyRepository {
         return store.replace(expected.key(), expected, replacement);
     }
 
-    /** Stores the record, replacing whatever was held for its key. */
-    public void save(IdempotencyRecord idempotencyRecord) {
-        store.put(idempotencyRecord.key(), idempotencyRecord);
+    /**
+     * Swaps the request's IN_PROGRESS claim for its outcome, as one atomic step. Only the
+     * request holding the claim may settle it, so an outcome can never overwrite a newer record.
+     *
+     * @throws IllegalStateException if the stored record is no longer this claim
+     */
+    public void settle(IdempotencyRecord claim, IdempotencyRecord outcome) {
+        if (!replace(claim, outcome)) {
+            throw new IllegalStateException(
+                    "Idempotency-Key " + claim.key() + " is no longer held by this request");
+        }
     }
 }

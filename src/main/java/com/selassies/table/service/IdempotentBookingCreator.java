@@ -91,7 +91,7 @@ public class IdempotentBookingCreator {
             outcome = claim.completed(saved.id());
             return saved;
         } finally {
-            idempotencyRecords.save(outcome);
+            idempotencyRecords.settle(claim, outcome);
         }
     }
 }

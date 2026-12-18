@@ -2,6 +2,7 @@ package com.selassies.table.model;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /** One table held from a start time for one fixed-length seating. */
@@ -17,14 +18,15 @@ public record Seating(Long tableId, LocalDate date, LocalTime start) {
     public static final Duration LENGTH = Duration.ofHours(HOURS);
 
     /**
-     * Whether the two seatings need the same table at the same time. Only the same date is
-     * compared: a booking cannot cross midnight, because its last seating starts at 22:00. A
-     * legacy reservation is not held to that rule, so one starting after 22:00 is not seen to
-     * clash with a seating early the next morning (design note, section 9).
+     * Whether the two seatings need the same table at the same time. Date and time are compared
+     * together, so a seating that runs past midnight clashes with one early the next day.
      */
     public boolean overlaps(Seating other) {
         return tableId.equals(other.tableId)
-                && date.equals(other.date)
-                && Duration.between(start, other.start).abs().compareTo(LENGTH) < 0;
+                && Duration.between(startsAt(), other.startsAt()).abs().compareTo(LENGTH) < 0;
+    }
+
+    private LocalDateTime startsAt() {
+        return date.atTime(start);
     }
 }

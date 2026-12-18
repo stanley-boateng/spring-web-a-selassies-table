@@ -144,7 +144,7 @@ is a snapshot, and the booking response is what decides. [Design note, section 7
 
 ## Tests
 
-174 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+180 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
 tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
 check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
 number does and does not prove.

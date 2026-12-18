@@ -143,7 +143,45 @@ class SlotClashApiTest {
         result.andExpect(status().isOk());
     }
 
+    @Test
+    void refusesBooking_WhenLegacyReservationRunsPastMidnightIntoIt() throws Exception {
+        mockMvc.perform(postReservation(bookingAt(TABLE, "23:30")))
+                .andExpect(status().isCreated());
+
+        ResultActions result = mockMvc.perform(
+                postBooking(newIdempotencyKey(), onChristmasDay(bookingAt(TABLE, "00:30"))));
+
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_TAKEN"));
+    }
+
+    @Test
+    void refusesLegacyReservation_WhenItWouldRunPastMidnightIntoABooking() throws Exception {
+        mockMvc.perform(postBooking(newIdempotencyKey(), onChristmasDay(bookingAt(TABLE, "00:30"))))
+                .andExpect(status().isCreated());
+
+        ResultActions result = mockMvc.perform(postReservation(bookingAt(TABLE, "23:30")));
+
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_TAKEN"));
+    }
+
+    @Test
+    void createsBooking_WhenPreviousEveningsReservationEndsAsItStarts() throws Exception {
+        mockMvc.perform(postReservation(bookingAt(TABLE, "23:00")))
+                .andExpect(status().isCreated());
+
+        ResultActions result = mockMvc.perform(
+                postBooking(newIdempotencyKey(), onChristmasDay(bookingAt(TABLE, "01:00"))));
+
+        result.andExpect(status().isCreated());
+    }
+
     private ResultActions book(String time) throws Exception {
         return mockMvc.perform(postBooking(newIdempotencyKey(), bookingAt(TABLE, time)));
+    }
+
+    private static String onChristmasDay(String bodyOnChristmasEve) {
+        return bodyOnChristmasEve.replace("2026-12-24", "2026-12-25");
     }
 }

@@ -5,7 +5,9 @@ import com.selassies.table.model.Reservation;
 import com.selassies.table.model.Seating;
 import com.selassies.table.repository.BookingRepository;
 import com.selassies.table.repository.ReservationRepository;
+import java.time.LocalDate;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,10 +36,24 @@ public class SlotOccupancy {
     }
 
     private boolean isTaken(Seating seating, Predicate<Reservation> isIgnored) {
-        boolean heldByBooking = bookings.findConfirmedByDate(seating.date()).stream()
+        return daysReaching(seating.date())
+                .anyMatch(date -> isTakenBySeatingsOn(date, seating, isIgnored));
+    }
+
+    /**
+     * The days whose seatings can overlap one on this date. A seating is far shorter than a day,
+     * so only the evening before and the early morning after can reach across midnight.
+     */
+    private static Stream<LocalDate> daysReaching(LocalDate date) {
+        return Stream.of(date.minusDays(1), date, date.plusDays(1));
+    }
+
+    private boolean isTakenBySeatingsOn(LocalDate date, Seating seating,
+                                        Predicate<Reservation> isIgnored) {
+        boolean heldByBooking = bookings.findConfirmedByDate(date).stream()
                 .map(Booking::seating)
                 .anyMatch(seating::overlaps);
-        boolean heldByReservation = reservations.findByDate(seating.date()).stream()
+        boolean heldByReservation = reservations.findByDate(date).stream()
                 .filter(isIgnored.negate())
                 .map(Reservation::seating)
                 .anyMatch(seating::overlaps);

@@ -99,8 +99,9 @@ repository interface, so moving it to a database changes one class and nothing e
   check also reads legacy reservations, treating each as a 2-hour seating too. The length is one
   named constant, not repeated through the code.
 - **Last seating (decided): 22:00.** Every seating must end by midnight, so a booking may start
-  no later than 22:00; a later time returns **400** with a field error on `time`. This keeps
-  every booking on one date, so the clash check never has to look across midnight. Both the
+  no later than 22:00; a later time returns **400** with a field error on `time`. The clash
+  check still compares date and time together and also reads the day before and after, because
+  a legacy reservation can start after 22:00 and run into the next morning. Both the
   2-hour length and the 22:00 last seating are our assumptions on the owner's behalf; she
   should confirm them, and each is one named constant.
 - **Not in the past (decided):** the date and time are checked **together** in the service,
@@ -228,7 +229,9 @@ would read as "you are booked", and a diner could turn up for a table that was g
   422: the marking sits in a `finally` block, so an unexpected error cannot leave the key stuck
   in `IN_PROGRESS`, where every retry would get 409 for ever. The error itself is not swallowed;
   it still reaches the caller. A retry with the same body swaps `FAILED` back to `IN_PROGRESS` in
-  one atomic step, so two such retries cannot both run.
+  one atomic step, so two such retries cannot both run. The outcome is written the same way:
+  it replaces the request's own `IN_PROGRESS` claim in one atomic step, and nothing can store a
+  key's record unconditionally, so an outcome can never overwrite a newer record.
 
 ### The lock
 
@@ -353,8 +356,8 @@ not prove, are in the [coverage note](coverage-note.md).
 - **Legacy history.** A legacy `PUT` overwrites a reservation and a legacy `DELETE` removes it,
   so the legacy path still loses history. Only bookings keep it.
 - **Legacy rules.** Legacy reservations do not get the key, party-size, phone-format, past-date or
-  last-seating rules, so the current app keeps working. A legacy reservation after 22:00 runs
-  past midnight, and a booking on the next morning does not see it as a clash.
+  last-seating rules, so the current app keeps working. They do get the clash rule, across
+  midnight too.
 - **Deleting a table.** `DELETE /api/tables/{id}` can delete a table that still has confirmed
   bookings or reservations. Changing it would change a route the app depends on.
 - **No authentication.** Anyone who can reach the API can create, read and cancel bookings and
