@@ -32,6 +32,16 @@ class TableApiTest {
     }
 
     @Test
+    void getsATableById() throws Exception {
+        mockMvc.perform(get("/api/tables/4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(4))
+                .andExpect(jsonPath("$.label").value("T4"))
+                .andExpect(jsonPath("$.seats").value(6))
+                .andExpect(jsonPath("$.area").value("Terrace"));
+    }
+
+    @Test
     void createsATable() throws Exception {
         mockMvc.perform(post("/api/tables").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())

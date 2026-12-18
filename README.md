@@ -16,10 +16,15 @@ Needs JDK 21 and Maven.
 
 ```bash
 mvn spring-boot:run      # starts the API on http://localhost:8080
-mvn test                 # runs the existing tests
+mvn test                 # runs the tests and fails below 100% line or branch coverage
 ```
 
-The API description is at `http://localhost:8080/swagger-ui.html`.
+The coverage report is written to `target/site/jacoco/index.html`. What the figure does and
+does not prove is in [docs/coverage-note.md](docs/coverage-note.md).
+
+The API description is at `http://localhost:8080/swagger-ui.html`. A copy is committed in
+[docs/openapi.json](docs/openapi.json); `ApiSpecTest` fails when it no longer matches the code
+and writes the current spec to `target/openapi.json` to copy over it.
 
 ## The endpoints today
 
