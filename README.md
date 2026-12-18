@@ -1,14 +1,11 @@
 # Selassie's Table: Reservations API
 
-Starter repository for the **Spring Web Fundamentals** applied lab. Read the lab
-brief alongside this repository; it explains the business, what you must deliver,
-and how your work is assessed.
+The Spring Boot API behind Selassie's Table's booking app, with a new **reserve-a-table**
+feature. Bookings are safe to retry, a taken slot is answered with 409, every booking keeps
+its history, and the design leaves room for a waitlist. The existing endpoints keep working.
 
-## What this is
-
-The working, layered Spring Boot API (Spring Boot 4.1, JDK 21) that Selassie's Table's
-booking app uses today: controller, service and repository layers, request and response
-DTOs with validation, and a global error handler. It stores data in memory.
+Built for the **Spring Web Fundamentals** applied lab. The reasoning behind each choice is in
+the [design note](docs/design-note.md); this page is the short version.
 
 ## Running it
 
@@ -19,14 +16,64 @@ mvn spring-boot:run      # starts the API on http://localhost:8080
 mvn test                 # runs the tests and fails below 100% line or branch coverage
 ```
 
-The coverage report is written to `target/site/jacoco/index.html`. What the figure does and
-does not prove is in [docs/coverage-note.md](docs/coverage-note.md).
+- **API description:** `http://localhost:8080/swagger-ui.html` while the app runs. A copy is
+  committed in [docs/openapi.json](docs/openapi.json). `ApiSpecTest` fails when it no longer
+  matches the code, and writes the current spec to `target/openapi.json` to copy over it.
+- **Coverage report:** `target/site/jacoco/index.html` after `mvn test`. What the figure does
+  and does not prove is in the [coverage note](docs/coverage-note.md).
+- **Data is kept in memory,** as in the starter: a restart clears everything.
 
-The API description is at `http://localhost:8080/swagger-ui.html`. A copy is committed in
-[docs/openapi.json](docs/openapi.json); `ApiSpecTest` fails when it no longer matches the code
-and writes the current spec to `target/openapi.json` to copy over it.
+## Booking a table
 
-## The endpoints today
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| POST | `/api/bookings` | 201 + `Location` | 400, 404, 409, 410, 422 |
+| GET | `/api/bookings/{id}` | 200 | 404, 410 once cancelled |
+| GET | `/api/bookings?date=YYYY-MM-DD` | 200, confirmed bookings by time | 400 |
+| DELETE | `/api/bookings/{id}` | 204, also when repeated | 404 |
+| GET | `/api/bookings/{id}/history` | 200, events oldest first | 404 |
+| GET | `/api/tables/availability?date=&time=&partySize=` | 200, free tables smallest first | 400 |
+
+A booking needs an `Idempotency-Key` header: a new value per booking attempt (a UUID in the
+app; any text up to 255 characters works), resent unchanged on every retry of that attempt.
+
+```bash
+KEY=$(uuidgen)    # one new key per booking attempt
+curl -i -X POST http://localhost:8080/api/bookings \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  -d '{"tableId": 3, "date": "2026-12-24", "time": "19:30", "partySize": 3,
+       "guestName": "Yaa Boateng", "phone": "0209988776"}'
+```
+
+Sending the same request again with the same `$KEY` returns the **same booking**, still 201, with
+`Idempotent-Replayed: true`. No second booking is made.
+
+**Every error has one shape.** `code` is stable for the app to act on; `fields` names each
+invalid input and is empty otherwise:
+
+```json
+{
+  "timestamp": "2026-12-20T12:00:00Z",
+  "status": 409,
+  "error": "Conflict",
+  "code": "SLOT_TAKEN",
+  "message": "Table 3 is already booked within two hours of 19:30 on 2026-12-24",
+  "fields": {}
+}
+```
+
+| Status | `code` | When |
+| --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid field, a time in the past or after the 22:00 last seating |
+| 404 | `NOT_FOUND` | No such table or booking |
+| 409 | `SLOT_TAKEN` | The table is booked within two hours of this time |
+| 409 | `REQUEST_IN_PROGRESS` | The first request with this key is still running; retry after `Retry-After` seconds |
+| 410 | `BOOKING_CANCELLED` | The booking, or the one this key made, was cancelled |
+| 422 | `KEY_REUSED` | The key was already used with a different body |
+| 422 | `PARTY_TOO_LARGE` | The party does not fit the table |
+
+## The existing endpoints
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -41,9 +88,66 @@ and writes the current spec to `target/openapi.json` to copy over it.
 | PUT | `/api/reservations/{id}` | Change a reservation |
 | DELETE | `/api/reservations/{id}` | Cancel a reservation |
 
-The booking app depends on these endpoints, and the existing tests describe how they
-behave today. Both must still hold when you are done.
+They behave as before, and the starter's tests for them all still pass, **with one deliberate
+change:** a legacy `POST` or `PUT` that would overlap a booking or another reservation on the
+same table now gets **409 `SLOT_TAKEN`**. Without it, the old routes could still double-book
+a table that the new feature had promised to someone. The design note (section 4) explains why
+this change was worth making to a route the app depends on.
 
-## What to hand in
+## Design rationale
 
-See the lab brief. You will talk through your work in a live review.
+The problems were ranked by the harm each does to the restaurant. **A retried request creating
+a duplicate booking came first**: it happens in normal use whenever a phone's connection is
+slow, nobody can see it, and a clash check alone makes it worse by telling a diner whose
+booking worked that the table is taken. [Design note, section 1.](docs/design-note.md)
+
+| Decision | Why |
+| --- | --- |
+| **A required `Idempotency-Key` on create** | Only the client knows whether two requests are the same attempt. A key that is optional would leave the guarantee open to any app that forgets it. |
+| **A retry replays the first outcome as 201** | To the app, a retry should look exactly like a first success. `Idempotent-Replayed` says it was a retry. |
+| **The same key with a new body is 422, even after a failure** | A key names one attempt. Accepting a new body under an old key would make a late retry indistinguishable from an edit. |
+| **Any failure marks the key `FAILED`, in a `finally` block** | An unexpected error must not leave the key stuck, where every retry would get 409 for ever. The error itself still reaches the caller. |
+| **One restaurant-wide lock around clash check and save** | Nothing can be saved between the check and the save, for bookings and legacy writes alike. A few bookings a minute make a single lock cheap, and it is easy to get right. |
+| **A fixed 2-hour seating, last start 22:00** | Without a length, 19:00 and 19:15 on one table do not clash, and the 409 means little. Two hours is an assumption for the owner to confirm. |
+| **`/api/bookings` as a new resource beside `/api/reservations`** | The new guarantees hold for every booking, and the routes the current app uses stay as they are. |
+| **Cancelling is a soft delete** | The booking is kept as `CANCELLED` and a `CANCELLED` event is recorded, so a dispute can be settled from `/history`. Reading it afterwards gives 410, so it is never mistaken for a live booking. |
+| **Refused requests are not logged** | A log of refusals was built, then removed: the owner asked for booking history, the guest already gets a clear error, and it kept the phone numbers of people who never became guests. |
+| **History behind its own interface** | Moving history to a database replaces one class. |
+
+**Ready for a waitlist without a rewrite.** The waitlist would be its own resource with its own
+statuses, so `Booking` keeps meaning a real booking and 409 `SLOT_TAKEN` keeps its contract.
+The `CANCELLED` event is where it would hook in to offer a freed table, and accepting an offer
+would create an ordinary booking. [Design note, section 6.](docs/design-note.md)
+
+## Improvement beyond the brief: availability lookup
+
+`GET /api/tables/availability?date=2026-12-24&time=19:30&partySize=4` lists the tables free
+for that seating and big enough for the party, **smallest first**. A host on the phone sees
+every option at once instead of trying tables one 409 at a time, and a couple is steered away
+from the six-seat table that a larger party may want later. It uses the same overlap rule as
+the clash check, from one shared class. It only reads, so it needs no key and no lock: the list
+is a snapshot, and the booking response is what decides. [Design note, section 7.](docs/design-note.md)
+
+## Tests
+
+93 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
+check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
+number does and does not prove.
+
+## Conventions
+
+- **Packages** are `com.selassies.table`, organised by layer (`controller`, `service`,
+  `repository`, `model`, `dto`, `exception`, `web`, `config`). This keeps to the starter. The
+  AmaliTech standard's `com.amalitech` prefix was not adopted because renaming every package
+  of an existing codebase would only create noise; the project's own convention takes
+  precedence where it is consistent.
+- **Indentation** is four spaces, as in the starter.
+- **New code** follows the AmaliTech Java standard. Starter files that were only touched
+  briefly keep their original style rather than being reformatted.
+
+## Known gaps
+
+Single instance only; the legacy routes still lose history and skip the new rules; deleting a
+table can strand its bookings; no authentication; idempotency keys are never expired. Each is
+explained in the [design note, section 9](docs/design-note.md).

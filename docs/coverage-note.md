@@ -2,7 +2,7 @@
 
 ## The numbers
 
-`mvn test` runs 92 tests and measures them with JaCoCo 0.8.14.
+`mvn test` runs 93 tests and measures them with JaCoCo 0.8.14.
 
 | Measure | Covered |
 | --- | --- |

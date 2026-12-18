@@ -93,6 +93,16 @@ class SlotClashApiTest {
     }
 
     @Test
+    void refusesLegacyReservation_WhenAnotherReservationHoldsTheSlot() throws Exception {
+        mockMvc.perform(postReservation(bookingAt(TABLE, "19:00")));
+
+        ResultActions result = mockMvc.perform(postReservation(bookingAt(TABLE, "19:30")));
+
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_TAKEN"));
+    }
+
+    @Test
     void refusesLegacyMove_WhenBookingHoldsTheSlot() throws Exception {
         book("19:00");
 
