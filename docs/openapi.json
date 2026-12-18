@@ -533,7 +533,7 @@
             }
           },
           "400" : {
-            "description" : "VALIDATION_FAILED: missing key, invalid field, body not JSON, date in the past or start after 22:00; see fields",
+            "description" : "VALIDATION_FAILED: missing key, invalid field, body not JSON, party not 1 to 20, date in the past or over 90 days ahead, or start after 22:00; see fields",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -624,6 +624,7 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 20,
             "minimum" : 1
           }
         } ],
@@ -642,7 +643,7 @@
             }
           },
           "400" : {
-            "description" : "VALIDATION_FAILED: a parameter is missing or malformed, the time is past or after 22:00, or partySize is below 1",
+            "description" : "VALIDATION_FAILED: a parameter is missing or malformed, the time is past, over 90 days ahead or after 22:00, or partySize is not 1 to 20",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -923,6 +924,7 @@
           "partySize" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 20,
             "minimum" : 1
           },
           "guestName" : {

@@ -1,6 +1,7 @@
 package com.selassies.table.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,9 +19,15 @@ public record BookingRequest(
         @NotNull Long tableId,
         @NotNull LocalDate date,
         @NotNull @Schema(type = "string", example = "19:30") LocalTime time,
-        @NotNull @Min(1) Integer partySize,
+        @NotNull @Min(1) @Max(MAX_PARTY_SIZE) Integer partySize,
         @NotBlank @Size(min = 1, max = GUEST_NAME_MAX_LENGTH) String guestName,
         @NotBlank @Pattern(regexp = PHONE_PATTERN, message = PHONE_RULE) String phone) {
+
+    /**
+     * The largest party taken in one booking or availability lookup. An assumption on the
+     * owner's behalf, well above the largest table, to be confirmed by her.
+     */
+    public static final int MAX_PARTY_SIZE = 20;
 
     private static final int GUEST_NAME_MAX_LENGTH = 100;
     private static final String PHONE_PATTERN = "\\+?[0-9 ]{7,20}";

@@ -130,6 +130,15 @@ class AvailabilityApiTest {
     }
 
     @Test
+    void rejectsLookup_WhenPartySizeIsAboveMaximum() throws Exception {
+        ResultActions result = mockMvc.perform(availability("19:30", "21"));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields.partySize").exists());
+    }
+
+    @Test
     void rejectsLookup_WhenDateAndTimeAreMalformed() throws Exception {
         ResultActions result = mockMvc.perform(get("/api/tables/availability")
                 .param("date", "24/12/2026").param("time", "half seven").param("partySize", "2"));

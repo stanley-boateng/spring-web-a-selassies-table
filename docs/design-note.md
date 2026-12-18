@@ -108,6 +108,13 @@ repository interface, so moving it to a database changes one class and nothing e
   the current moment returns **400** with a field error on `date`. Checking the two parts apart
   would be wrong: the time alone would refuse 10:00 tomorrow when it is 17:00 today. The clock
   is a named bean, `restaurantClock`, so tests can set it to a fixed moment.
+- **Booking horizon (decided): 90 days.** A date more than 90 days after today returns **400**
+  with a field error on `date`, for bookings and the availability lookup alike. Without it, a
+  booking in the year 999999999 was accepted. 90 days is our assumption on the owner's behalf.
+- **Largest party (decided): 20.** A `partySize` above 20 returns **400** with a field error on
+  `partySize`, before any table is looked at. It is well above the largest table, so it only
+  stops nonsense values; a party that does not fit its table still gets **422**. The owner
+  should confirm the number.
 
 ## 4. Endpoints
 

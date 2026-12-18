@@ -27,6 +27,7 @@ class BookingRulesApiTest {
     private static final String KEY_FIELD = "$.fields['" + IDEMPOTENCY_KEY_HEADER + "']";
     private static final int MAX_KEY_LENGTH = 255;
     private static final int MAX_NAME_LENGTH = 100;
+    private static final int MAX_PARTY_SIZE = 20;
 
     @Autowired
     private MockMvc mockMvc;
@@ -177,6 +178,36 @@ class BookingRulesApiTest {
 
         result.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.time").exists());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenDateIsBeyondTheFurthestBookableDate() throws Exception {
+        String tooFarAhead = BOOKING.replace("2026-12-24", "2027-03-21");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), tooFarAhead));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.date").exists());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenPartyIsLargerThanMaximum() throws Exception {
+        String body = BOOKING.replace("\"partySize\":3", "\"partySize\":" + (MAX_PARTY_SIZE + 1));
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.partySize").exists());
+    }
+
+    @Test
+    void passesValidation_OnPost_WhenPartyIsExactlyAtMaximum() throws Exception {
+        String body = BOOKING.replace("\"partySize\":3", "\"partySize\":" + MAX_PARTY_SIZE);
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PARTY_TOO_LARGE"));
     }
 
     @Test

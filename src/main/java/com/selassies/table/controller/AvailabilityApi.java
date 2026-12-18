@@ -21,7 +21,8 @@ interface AvailabilityApi {
                     + " smallest first. A snapshot: booking a listed table can still get 409.")
     @ApiResponse(responseCode = "200", description = "The free tables; empty when none fits")
     @ApiResponse(responseCode = "400", description = "VALIDATION_FAILED: a parameter is missing"
-            + " or malformed, the time is past or after 22:00, or partySize is below 1",
+            + " or malformed, the time is past, over 90 days ahead or after 22:00, or partySize"
+            + " is not 1 to 20",
             content = @Content(mediaType = APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = ApiError.class)))
     List<TableResponse> freeTables(AvailabilityQuery query);

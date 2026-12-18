@@ -41,6 +41,23 @@ class SeatingPolicyTest {
         assertEquals("date", result.getField());
     }
 
+    @Test
+    void acceptsSeating_WhenItIsOnTheFurthestBookableDate() {
+        SeatingPolicy sut = new SeatingPolicy(clockAt("2026-12-20T17:00:00Z"));
+
+        assertDoesNotThrow(() -> sut.checkBookable(LocalDate.of(2027, 3, 20), LocalTime.of(10, 0)));
+    }
+
+    @Test
+    void refusesSeating_WhenItIsADayBeyondTheFurthestBookableDate() {
+        SeatingPolicy sut = new SeatingPolicy(clockAt("2026-12-20T17:00:00Z"));
+
+        InvalidRequestException result = assertThrows(InvalidRequestException.class,
+                () -> sut.checkBookable(LocalDate.of(2027, 3, 21), LocalTime.of(10, 0)));
+
+        assertEquals("date", result.getField());
+    }
+
     private static Clock clockAt(String instant) {
         return Clock.fixed(Instant.parse(instant), ACCRA);
     }

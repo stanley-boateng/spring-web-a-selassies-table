@@ -39,7 +39,8 @@ interface BookingApi {
                                 + " success",
                         schema = @Schema(type = "string", allowableValues = "true"))})
     @ApiResponse(responseCode = "400", description = "VALIDATION_FAILED: missing key, invalid"
-            + " field, body not JSON, date in the past or start after 22:00; see fields",
+            + " field, body not JSON, party not 1 to 20, date in the past or over 90 days ahead,"
+            + " or start after 22:00; see fields",
             content = @Content(mediaType = APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "NOT_FOUND: the table does not exist",
