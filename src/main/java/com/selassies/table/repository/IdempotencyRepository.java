@@ -1,0 +1,26 @@
+package com.selassies.table.repository;
+
+import com.selassies.table.model.IdempotencyRecord;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class IdempotencyRepository {
+
+    private final Map<String, IdempotencyRecord> store = new ConcurrentHashMap<>();
+
+    /**
+     * Stores the record unless its key is already known, as one atomic step.
+     *
+     * @return the record already held for the key, or empty if this record was stored
+     */
+    public Optional<IdempotencyRecord> saveIfAbsent(IdempotencyRecord idempotencyRecord) {
+        return Optional.ofNullable(store.putIfAbsent(idempotencyRecord.key(), idempotencyRecord));
+    }
+
+    public void save(IdempotencyRecord idempotencyRecord) {
+        store.put(idempotencyRecord.key(), idempotencyRecord);
+    }
+}

@@ -1,6 +1,9 @@
 package com.selassies.table.web;
 
+import com.selassies.table.exception.IdempotencyKeyReusedException;
 import com.selassies.table.exception.NotFoundException;
+import com.selassies.table.exception.RequestInProgressException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -14,22 +17,55 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    public record ApiError(Instant timestamp, int status, String error, String message, Map<String, String> fields) {}
+    /** Seconds a client should wait before retrying a request that is still being processed. */
+    static final String RETRY_AFTER_SECONDS = "1";
+
+    /**
+     * The one error shape for every endpoint. {@code code} is a stable, machine-readable reason;
+     * {@code fields} holds one message per invalid input field.
+     */
+    public record ApiError(Instant timestamp, int status, String error, String code,
+                           String message, Map<String, String> fields) {
+
+        static ApiError of(HttpStatus status, String code, String message) {
+            return new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), code,
+                    message, Map.of());
+        }
+
+        ApiError withFields(Map<String, String> invalidFields) {
+            return new ApiError(timestamp, status, error, code, message, invalidFields);
+        }
+    }
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException ex) {
-        return build(HttpStatus.NOT_FOUND, ex.getMessage(), Map.of());
+        return respond(ApiError.of(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Invalid request", fields);
+        ex.getBindingResult().getFieldErrors()
+                .forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
+        return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
+                .withFields(fields));
     }
 
-    private ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {
-        return ResponseEntity.status(status)
-                .body(new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message, fields));
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    public ResponseEntity<ApiError> keyReused(IdempotencyKeyReusedException ex) {
+        return respond(
+                ApiError.of(HttpStatus.UNPROCESSABLE_CONTENT, "KEY_REUSED", ex.getMessage()));
+    }
+
+    @ExceptionHandler(RequestInProgressException.class)
+    public ResponseEntity<ApiError> requestInProgress(RequestInProgressException ex) {
+        ApiError body = ApiError.of(HttpStatus.CONFLICT, "REQUEST_IN_PROGRESS", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+                .body(body);
+    }
+
+    private static ResponseEntity<ApiError> respond(ApiError body) {
+        return ResponseEntity.status(body.status()).body(body);
     }
 }
