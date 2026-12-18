@@ -6,10 +6,12 @@ package com.selassies.table.exception;
  */
 public class RequestInProgressException extends RuntimeException {
 
+    /** Creates the exception for the key whose request is still running. */
     public RequestInProgressException(String key) {
         super(messageFor(key));
     }
 
+    /** Creates the exception for the key whose request is still running, keeping what caused it. */
     public RequestInProgressException(String key, Throwable cause) {
         super(messageFor(key), cause);
     }

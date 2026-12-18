@@ -24,6 +24,7 @@ public record Booking(
                 BookingStatus.CONFIRMED);
     }
 
+    /** Tells whether the booking was cancelled. */
     public boolean isCancelled() {
         return status == BookingStatus.CANCELLED;
     }

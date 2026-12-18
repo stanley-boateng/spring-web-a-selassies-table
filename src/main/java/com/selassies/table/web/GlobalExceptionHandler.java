@@ -59,16 +59,19 @@ public class GlobalExceptionHandler {
         }
     }
 
+    /** Answers 404 NOT_FOUND for an unknown id. */
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException ex) {
         return respond(ApiError.of(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage()));
     }
 
+    /** Answers 410 BOOKING_CANCELLED for a booking that was cancelled. */
     @ExceptionHandler(BookingCancelledException.class)
     public ResponseEntity<ApiError> cancelled(BookingCancelledException ex) {
         return respond(ApiError.of(HttpStatus.GONE, "BOOKING_CANCELLED", ex.getMessage()));
     }
 
+    /** Answers 400 VALIDATION_FAILED with one message per field that broke a constraint. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
@@ -93,38 +96,45 @@ public class GlobalExceptionHandler {
         return badRequest(BODY_FIELD, "must be valid JSON");
     }
 
+    /** Answers 400 VALIDATION_FAILED for a required query parameter left out. */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiError> missingParameter(MissingServletRequestParameterException ex) {
         return badRequest(ex.getParameterName(), "is required");
     }
 
+    /** Answers 400 VALIDATION_FAILED for a query or path value of the wrong type. */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> malformedParameter(MethodArgumentTypeMismatchException ex) {
         return badRequest(ex.getName(), "has an invalid value: " + ex.getValue());
     }
 
+    /** Answers 400 VALIDATION_FAILED for input that breaks a business rule. */
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ApiError> invalidRequest(InvalidRequestException ex) {
         return badRequest(ex.getField(), ex.getMessage());
     }
 
+    /** Answers 422 KEY_REUSED for a key sent again with a different request. */
     @ExceptionHandler(IdempotencyKeyReusedException.class)
     public ResponseEntity<ApiError> keyReused(IdempotencyKeyReusedException ex) {
         return respond(
                 ApiError.of(HttpStatus.UNPROCESSABLE_CONTENT, "KEY_REUSED", ex.getMessage()));
     }
 
+    /** Answers 422 PARTY_TOO_LARGE for a party the table cannot seat. */
     @ExceptionHandler(PartyTooLargeException.class)
     public ResponseEntity<ApiError> partyTooLarge(PartyTooLargeException ex) {
         return respond(
                 ApiError.of(HttpStatus.UNPROCESSABLE_CONTENT, "PARTY_TOO_LARGE", ex.getMessage()));
     }
 
+    /** Answers 409 SLOT_TAKEN for a seating that overlaps one already held. */
     @ExceptionHandler(SlotTakenException.class)
     public ResponseEntity<ApiError> slotTaken(SlotTakenException ex) {
         return respond(ApiError.of(HttpStatus.CONFLICT, "SLOT_TAKEN", ex.getMessage()));
     }
 
+    /** Answers 409 REQUEST_IN_PROGRESS with a Retry-After header. */
     @ExceptionHandler(RequestInProgressException.class)
     public ResponseEntity<ApiError> requestInProgress(RequestInProgressException ex) {
         ApiError body = ApiError.of(HttpStatus.CONFLICT, "REQUEST_IN_PROGRESS", ex.getMessage());

@@ -6,10 +6,12 @@ package com.selassies.table.exception;
  */
 public class IdempotencyKeyReusedException extends RuntimeException {
 
+    /** Creates the exception for the reused key. */
     public IdempotencyKeyReusedException(String key) {
         super(messageFor(key));
     }
 
+    /** Creates the exception for the reused key, keeping what caused it. */
     public IdempotencyKeyReusedException(String key, Throwable cause) {
         super(messageFor(key), cause);
     }

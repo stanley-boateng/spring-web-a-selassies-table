@@ -8,10 +8,12 @@ import com.selassies.table.model.Seating;
  */
 public class SlotTakenException extends RuntimeException {
 
+    /** Creates the exception for the seating that is already held. */
     public SlotTakenException(Seating seating) {
         super(messageFor(seating));
     }
 
+    /** Creates the exception for the seating that is already held, keeping what caused it. */
     public SlotTakenException(Seating seating, Throwable cause) {
         super(messageFor(seating), cause);
     }
