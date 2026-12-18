@@ -324,6 +324,7 @@ that are free for that seating and big enough for the party, smallest fitting ta
 | Reads | Get, list by date (confirmed only), get a cancelled booking | 200, 200, 410 |
 | Cancel | Delete, delete again, history | 204, 204 and no second event, `CREATED` + `CANCELLED` |
 | Availability | Free tables, a taken table, a cancelled booking's table, a table too small, nothing fits, bad input | Listed smallest first, not listed, listed, not listed, empty 200, 400 |
+| API description | Required key, every status and header per endpoint, the `ApiError` shape, the committed `docs/openapi.json` | Documented; the committed copy matches the code |
 | Legacy | The 13 existing tests, unchanged | All pass |
 | Legacy | Legacy POST or PUT onto a taken slot | 409 `SLOT_TAKEN` |
 

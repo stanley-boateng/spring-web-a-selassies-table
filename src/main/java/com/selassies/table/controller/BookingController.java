@@ -25,7 +25,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/bookings")
-public class BookingController {
+public class BookingController implements BookingApi {
 
     static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
@@ -39,6 +39,7 @@ public class BookingController {
      * Creates a booking. The header is optional here only so that a missing key is reported in
      * the usual error shape by {@link IdempotencyKey#of}; a request without it is refused.
      */
+    @Override
     @PostMapping
     public ResponseEntity<BookingResponse> create(
             @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey,
@@ -53,11 +54,13 @@ public class BookingController {
         return response.body(booking);
     }
 
+    @Override
     @GetMapping("/{id}")
     public BookingResponse get(@PathVariable Long id) {
         return bookingService.get(id);
     }
 
+    @Override
     @GetMapping
     public List<BookingResponse> list(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -65,12 +68,14 @@ public class BookingController {
     }
 
     /** Cancels the booking. Nothing is removed; repeating the call is safe. */
+    @Override
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> cancel(@PathVariable Long id) {
         bookingService.cancel(id);
         return ResponseEntity.noContent().build();
     }
 
+    @Override
     @GetMapping("/{id}/history")
     public List<BookingEventResponse> history(@PathVariable Long id) {
         return bookingService.history(id);
