@@ -17,4 +17,8 @@ public class DiningTable {
     public String getLabel() { return label; }
     public int getSeats() { return seats; }
     public String getArea() { return area; }
+
+    public boolean canSeat(int partySize) {
+        return partySize <= seats;
+    }
 }

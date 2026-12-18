@@ -20,6 +20,16 @@ public class IdempotencyRepository {
         return Optional.ofNullable(store.putIfAbsent(idempotencyRecord.key(), idempotencyRecord));
     }
 
+    /**
+     * Swaps the record for its replacement only if the stored one is still {@code expected}, as
+     * one atomic step.
+     *
+     * @return whether the swap happened
+     */
+    public boolean replace(IdempotencyRecord expected, IdempotencyRecord replacement) {
+        return store.replace(expected.key(), expected, replacement);
+    }
+
     public void save(IdempotencyRecord idempotencyRecord) {
         store.put(idempotencyRecord.key(), idempotencyRecord);
     }

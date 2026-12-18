@@ -20,11 +20,19 @@ public record IdempotencyRecord(
                 createdBookingId);
     }
 
+    public IdempotencyRecord failed() {
+        return new IdempotencyRecord(key, requestedBooking, IdempotencyState.FAILED, null);
+    }
+
     public boolean matches(Booking otherRequestedBooking) {
         return requestedBooking.equals(otherRequestedBooking);
     }
 
     public boolean isInProgress() {
         return state == IdempotencyState.IN_PROGRESS;
+    }
+
+    public boolean isFailed() {
+        return state == IdempotencyState.FAILED;
     }
 }

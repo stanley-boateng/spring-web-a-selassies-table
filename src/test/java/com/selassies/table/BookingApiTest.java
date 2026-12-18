@@ -1,18 +1,20 @@
 package com.selassies.table;
 
+import static com.selassies.table.BookingRequests.BOOKING;
+import static com.selassies.table.BookingRequests.newIdempotencyKey;
 import static org.hamcrest.Matchers.endsWith;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.UUID;
+import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -22,13 +24,12 @@ import org.springframework.test.web.servlet.ResultActions;
 class BookingApiTest {
 
     private static final String REPLAYED_HEADER = "Idempotent-Replayed";
-    private static final String BOOKING = """
-            {"tableId":3,"date":"2026-12-24","time":"19:30","partySize":3,
-             "guestName":"Yaa Boateng","phone":"0209988776"}
-            """;
 
     @Autowired
     private MockMvc mockMvc;
+
+    @TestBean(name = TestClocks.BEAN_NAME, methodName = TestClocks.FACTORY_METHOD)
+    private Clock restaurantClock;
 
     @Test
     void createsConfirmedBooking_OnPost_WhenTableIsFree() throws Exception {
@@ -101,14 +102,33 @@ class BookingApiTest {
                 .andExpect(jsonPath("$.code").value("KEY_REUSED"));
     }
 
-    private static String newIdempotencyKey() {
-        return UUID.randomUUID().toString();
+    @Test
+    void runsRequestAgain_OnRetry_WhenFirstAttemptFoundSlotTaken() throws Exception {
+        mockMvc.perform(BookingRequests.postReservation(BOOKING));
+        String key = newIdempotencyKey();
+        postBooking(key, BOOKING).andExpect(status().isConflict());
+        mockMvc.perform(delete("/api/reservations/3"));
+
+        ResultActions result = postBooking(key, BOOKING);
+
+        result.andExpect(status().isCreated())
+                .andExpect(header().doesNotExist(REPLAYED_HEADER))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
+    void rejectsRequest_OnReusedKey_WhenFirstAttemptFailedAndBodyDiffers() throws Exception {
+        String key = newIdempotencyKey();
+        String unknownTable = BOOKING.replace("\"tableId\":3", "\"tableId\":99");
+        postBooking(key, unknownTable).andExpect(status().isNotFound());
+
+        ResultActions result = postBooking(key, BOOKING);
+
+        result.andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("KEY_REUSED"));
     }
 
     private ResultActions postBooking(String idempotencyKey, String body) throws Exception {
-        return mockMvc.perform(post("/api/bookings")
-                .header("Idempotency-Key", idempotencyKey)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body));
+        return mockMvc.perform(BookingRequests.postBooking(idempotencyKey, body));
     }
 }

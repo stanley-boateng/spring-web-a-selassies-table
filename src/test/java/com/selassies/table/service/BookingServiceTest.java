@@ -1,13 +1,20 @@
 package com.selassies.table.service;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.selassies.table.TestClocks;
 import com.selassies.table.dto.BookingRequest;
 import com.selassies.table.exception.RequestInProgressException;
 import com.selassies.table.model.Booking;
+import com.selassies.table.model.IdempotencyKey;
 import com.selassies.table.model.IdempotencyRecord;
 import com.selassies.table.repository.BookingRepository;
+import com.selassies.table.repository.DiningTableRepository;
 import com.selassies.table.repository.IdempotencyRepository;
+import com.selassies.table.repository.ReservationRepository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
@@ -15,17 +22,96 @@ import org.junit.jupiter.api.Test;
 
 class BookingServiceTest {
 
+    private static final LocalDate DATE = LocalDate.of(2026, 12, 24);
+    private static final LocalTime TIME = LocalTime.of(19, 30);
+
     @Test
     void refusesRequest_OnSameKey_WhenFirstRequestIsStillInProgress() {
-        String key = UUID.randomUUID().toString();
-        BookingRequest request = new BookingRequest(3L, LocalDate.of(2026, 12, 24),
-                LocalTime.of(19, 30), 3, "Yaa Boateng", "0209988776");
-        Booking requestedBooking = Booking.confirmed(3L, LocalDate.of(2026, 12, 24),
-                LocalTime.of(19, 30), 3, "Yaa Boateng", "0209988776");
+        IdempotencyKey key = newKey();
         IdempotencyRepository idempotencyRecords = new IdempotencyRepository();
-        idempotencyRecords.saveIfAbsent(IdempotencyRecord.inProgress(key, requestedBooking));
-        BookingService sut = new BookingService(new BookingRepository(), idempotencyRecords);
+        idempotencyRecords.saveIfAbsent(IdempotencyRecord.inProgress(key.value(), requested()));
+        BookingService sut = serviceWith(new BookingRepository(), idempotencyRecords);
 
-        assertThrows(RequestInProgressException.class, () -> sut.create(key, request));
+        assertThrows(RequestInProgressException.class, () -> sut.create(key, request()));
+    }
+
+    @Test
+    void letsUnexpectedErrorThrough_OnCreate_WhenSavingFails() {
+        BookingService sut =
+                serviceWith(new FailingOnceBookingRepository(), new IdempotencyRepository());
+
+        assertThrows(StorageFailure.class, () -> sut.create(newKey(), request()));
+    }
+
+    @Test
+    void runsRequestAgain_OnRetry_WhenFirstAttemptHitAnUnexpectedError() {
+        IdempotencyKey key = newKey();
+        BookingService sut =
+                serviceWith(new FailingOnceBookingRepository(), new IdempotencyRepository());
+        assertThrows(StorageFailure.class, () -> sut.create(key, request()));
+
+        BookingCreation result = sut.create(key, request());
+
+        assertAll(
+                () -> assertFalse(result.replayed()),
+                () -> assertEquals(1L, result.booking().id()));
+    }
+
+    @Test
+    void refusesRequest_OnRetryAfterFailure_WhenAnotherRetryClaimedTheKeyFirst() {
+        IdempotencyKey key = newKey();
+        IdempotencyRepository idempotencyRecords = new LosingSwapIdempotencyRepository();
+        idempotencyRecords.saveIfAbsent(
+                IdempotencyRecord.inProgress(key.value(), requested()).failed());
+        BookingService sut = serviceWith(new BookingRepository(), idempotencyRecords);
+
+        assertThrows(RequestInProgressException.class, () -> sut.create(key, request()));
+    }
+
+    private static BookingService serviceWith(BookingRepository bookings,
+                                              IdempotencyRepository idempotencyRecords) {
+        SlotGuard slotGuard = new SlotGuard(bookings, new ReservationRepository());
+        BookingDesk desk = new BookingDesk(new DiningTableRepository(), bookings, slotGuard);
+        SeatingPolicy policy = new SeatingPolicy(TestClocks.restaurantClock());
+        return new BookingService(bookings, idempotencyRecords, policy, desk);
+    }
+
+    private static IdempotencyKey newKey() {
+        return new IdempotencyKey(UUID.randomUUID().toString());
+    }
+
+    private static BookingRequest request() {
+        return new BookingRequest(3L, DATE, TIME, 3, "Yaa Boateng", "0209988776");
+    }
+
+    private static Booking requested() {
+        return Booking.confirmed(3L, DATE, TIME, 3, "Yaa Boateng", "0209988776");
+    }
+
+    private static final class StorageFailure extends RuntimeException {
+    }
+
+    /** Fails the first save, as a storage outage would, then works. */
+    private static final class FailingOnceBookingRepository extends BookingRepository {
+
+        private boolean hasFailed;
+
+        @Override
+        public Booking add(Booking booking) {
+            if (!hasFailed) {
+                hasFailed = true;
+                throw new StorageFailure();
+            }
+            return super.add(booking);
+        }
+    }
+
+    /** Behaves as if another retry swapped the FAILED key back to IN_PROGRESS a moment earlier. */
+    private static final class LosingSwapIdempotencyRepository extends IdempotencyRepository {
+
+        @Override
+        public boolean replace(IdempotencyRecord expected, IdempotencyRecord replacement) {
+            return false;
+        }
     }
 }

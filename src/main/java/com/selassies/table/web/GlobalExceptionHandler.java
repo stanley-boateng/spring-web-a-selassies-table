@@ -1,8 +1,11 @@
 package com.selassies.table.web;
 
 import com.selassies.table.exception.IdempotencyKeyReusedException;
+import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
+import com.selassies.table.exception.PartyTooLargeException;
 import com.selassies.table.exception.RequestInProgressException;
+import com.selassies.table.exception.SlotTakenException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -51,10 +54,27 @@ public class GlobalExceptionHandler {
                 .withFields(fields));
     }
 
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> invalidRequest(InvalidRequestException ex) {
+        return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
+                .withFields(Map.of(ex.getField(), ex.getMessage())));
+    }
+
     @ExceptionHandler(IdempotencyKeyReusedException.class)
     public ResponseEntity<ApiError> keyReused(IdempotencyKeyReusedException ex) {
         return respond(
                 ApiError.of(HttpStatus.UNPROCESSABLE_CONTENT, "KEY_REUSED", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PartyTooLargeException.class)
+    public ResponseEntity<ApiError> partyTooLarge(PartyTooLargeException ex) {
+        return respond(
+                ApiError.of(HttpStatus.UNPROCESSABLE_CONTENT, "PARTY_TOO_LARGE", ex.getMessage()));
+    }
+
+    @ExceptionHandler(SlotTakenException.class)
+    public ResponseEntity<ApiError> slotTaken(SlotTakenException ex) {
+        return respond(ApiError.of(HttpStatus.CONFLICT, "SLOT_TAKEN", ex.getMessage()));
     }
 
     @ExceptionHandler(RequestInProgressException.class)

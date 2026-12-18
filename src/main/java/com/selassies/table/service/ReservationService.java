@@ -16,10 +16,13 @@ public class ReservationService {
 
     private final ReservationRepository reservations;
     private final DiningTableRepository tables;
+    private final SlotGuard slotGuard;
 
-    public ReservationService(ReservationRepository reservations, DiningTableRepository tables) {
+    public ReservationService(ReservationRepository reservations, DiningTableRepository tables,
+                              SlotGuard slotGuard) {
         this.reservations = reservations;
         this.tables = tables;
+        this.slotGuard = slotGuard;
     }
 
     public List<ReservationResponse> list(LocalDate date) {
@@ -29,18 +32,30 @@ public class ReservationService {
 
     public ReservationResponse get(Long id) { return toResponse(find(id)); }
 
+    /**
+     * Creates a reservation, sharing the booking lock so it cannot double-book a slot.
+     *
+     * @throws com.selassies.table.exception.SlotTakenException if the seating overlaps another
+     */
     public ReservationResponse create(ReservationRequest request) {
         requireTable(request.tableId());
-        Reservation saved = reservations.save(new Reservation(null, request.tableId(), request.date(),
-                request.time(), request.partySize(), request.guestName(), request.phone()));
+        Reservation reservation = toReservation(null, request);
+        Reservation saved = slotGuard.saveIfFree(SlotGuard.seatingOf(reservation),
+                () -> reservations.save(reservation));
         return toResponse(saved);
     }
 
+    /**
+     * Replaces a reservation, sharing the booking lock; it never clashes with its own old seating.
+     *
+     * @throws com.selassies.table.exception.SlotTakenException if the seating overlaps another
+     */
     public ReservationResponse update(Long id, ReservationRequest request) {
         find(id);
         requireTable(request.tableId());
-        Reservation saved = reservations.save(new Reservation(id, request.tableId(), request.date(),
-                request.time(), request.partySize(), request.guestName(), request.phone()));
+        Reservation reservation = toReservation(id, request);
+        Reservation saved = slotGuard.moveIfFree(id, SlotGuard.seatingOf(reservation),
+                () -> reservations.save(reservation));
         return toResponse(saved);
     }
 
@@ -57,6 +72,11 @@ public class ReservationService {
         if (!tables.existsById(tableId)) {
             throw new NotFoundException("Table " + tableId + " not found");
         }
+    }
+
+    private static Reservation toReservation(Long id, ReservationRequest request) {
+        return new Reservation(id, request.tableId(), request.date(), request.time(),
+                request.partySize(), request.guestName(), request.phone());
     }
 
     static ReservationResponse toResponse(Reservation r) {

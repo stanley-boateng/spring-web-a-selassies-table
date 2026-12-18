@@ -1,0 +1,162 @@
+package com.selassies.table;
+
+import static com.selassies.table.BookingRequests.BOOKING;
+import static com.selassies.table.BookingRequests.IDEMPOTENCY_KEY_HEADER;
+import static com.selassies.table.BookingRequests.newIdempotencyKey;
+import static com.selassies.table.BookingRequests.postBooking;
+import static com.selassies.table.BookingRequests.postBookingWithoutKey;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.convention.TestBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** The refusals of POST /api/bookings. The clock is fixed at 2026-12-20 12:00 in Accra. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class BookingRulesApiTest {
+
+    private static final String KEY_FIELD = "$.fields['" + IDEMPOTENCY_KEY_HEADER + "']";
+    private static final int MAX_KEY_LENGTH = 255;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @TestBean(name = TestClocks.BEAN_NAME, methodName = TestClocks.FACTORY_METHOD)
+    private Clock restaurantClock;
+
+    @Test
+    void rejectsBooking_OnPost_WhenIdempotencyKeyIsMissing() throws Exception {
+        ResultActions result = mockMvc.perform(postBookingWithoutKey(BOOKING));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath(KEY_FIELD).exists());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenIdempotencyKeyIsBlank() throws Exception {
+        ResultActions result = mockMvc.perform(postBooking("   ", BOOKING));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath(KEY_FIELD).exists());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenIdempotencyKeyIsLongerThanLimit() throws Exception {
+        String tooLongKey = "k".repeat(MAX_KEY_LENGTH + 1);
+
+        ResultActions result = mockMvc.perform(postBooking(tooLongKey, BOOKING));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath(KEY_FIELD).exists());
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenIdempotencyKeyIsExactlyAtLimit() throws Exception {
+        String longestKey = "k".repeat(MAX_KEY_LENGTH);
+
+        ResultActions result = mockMvc.perform(postBooking(longestKey, BOOKING));
+
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenFieldsAreMissingOrInvalid() throws Exception {
+        String invalid = """
+                {"tableId":3,"partySize":0,"guestName":"   "}
+                """;
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), invalid));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields.date").exists())
+                .andExpect(jsonPath("$.fields.time").exists())
+                .andExpect(jsonPath("$.fields.partySize").exists())
+                .andExpect(jsonPath("$.fields.guestName").exists())
+                .andExpect(jsonPath("$.fields.phone").exists());
+    }
+
+    @Test
+    void storesTrimmedGuestNameAndPhone_OnPost_WhenTheyHaveSurroundingSpaces() throws Exception {
+        String padded = BOOKING.replace("\"Yaa Boateng\"", "\"  Yaa Boateng \"")
+                .replace("\"0209988776\"", "\" 0209988776  \"");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), padded));
+
+        result.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"))
+                .andExpect(jsonPath("$.phone").value("0209988776"));
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenStartIsInThePast() throws Exception {
+        String yesterday = BOOKING.replace("2026-12-24", "2026-12-19");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), yesterday));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.date").exists());
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenStartIsAtLastSeating() throws Exception {
+        String lastSeating = BOOKING.replace("19:30", "22:00");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), lastSeating));
+
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenStartIsAfterLastSeating() throws Exception {
+        String afterLastSeating = BOOKING.replace("19:30", "22:01");
+
+        ResultActions result =
+                mockMvc.perform(postBooking(newIdempotencyKey(), afterLastSeating));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.time").exists());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenTableDoesNotExist() throws Exception {
+        String unknownTable = BOOKING.replace("\"tableId\":3", "\"tableId\":99");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), unknownTable));
+
+        result.andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenPartyIsLargerThanTable() throws Exception {
+        String threeAtTwoSeatTable = BOOKING.replace("\"tableId\":3", "\"tableId\":1");
+
+        ResultActions result =
+                mockMvc.perform(postBooking(newIdempotencyKey(), threeAtTwoSeatTable));
+
+        result.andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PARTY_TOO_LARGE"));
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenPartyExactlyFillsTable() throws Exception {
+        String twoAtTwoSeatTable = BOOKING.replace("\"tableId\":3", "\"tableId\":1")
+                .replace("\"partySize\":3", "\"partySize\":2");
+
+        ResultActions result =
+                mockMvc.perform(postBooking(newIdempotencyKey(), twoAtTwoSeatTable));
+
+        result.andExpect(status().isCreated());
+    }
+}

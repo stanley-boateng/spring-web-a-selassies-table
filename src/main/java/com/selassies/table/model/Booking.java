@@ -22,6 +22,10 @@ public record Booking(
                 BookingStatus.CONFIRMED);
     }
 
+    public Seating seating() {
+        return new Seating(tableId, date, time);
+    }
+
     public Booking withId(Long newId) {
         return new Booking(newId, tableId, date, time, partySize, guestName, phone, status);
     }

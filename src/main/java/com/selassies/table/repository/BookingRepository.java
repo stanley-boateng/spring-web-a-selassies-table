@@ -1,6 +1,9 @@
 package com.selassies.table.repository;
 
 import com.selassies.table.model.Booking;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,6 +20,13 @@ public class BookingRepository {
         Booking saved = booking.withId(sequence.incrementAndGet());
         store.put(saved.id(), saved);
         return saved;
+    }
+
+    public List<Booking> findByDate(LocalDate date) {
+        return store.values().stream()
+                .filter(booking -> booking.date().equals(date))
+                .sorted(Comparator.comparing(Booking::id))
+                .toList();
     }
 
     public Optional<Booking> findById(Long id) {
