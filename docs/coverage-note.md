@@ -2,12 +2,12 @@
 
 ## The numbers
 
-`mvn test` runs 148 tests and measures them with JaCoCo 0.8.14.
+`mvn test` runs 166 tests and measures them with JaCoCo 0.8.14.
 
 | Measure | Covered |
 | --- | --- |
-| Lines | 460 of 460 (100%) |
-| Branches | 74 of 74 (100%) |
+| Lines | 469 of 469 (100%) |
+| Branches | 80 of 80 (100%) |
 | Classes measured | 48 |
 
 The report is written to `target/site/jacoco/index.html`.
@@ -31,6 +31,7 @@ whether behaviour was untested or the code was simply unreachable:
 | `TableService.get` / `TableController.get` | The starter's `GET /api/tables/{id}` had no test for a table that exists, so nothing showed this existing endpoint still works | Added `TableApiTest.getsATableById` |
 | A branch in `Seating.overlaps` | No test showed that the same table at the same time on another day is not a clash. The API never reaches this case, since it loads one date's bookings, but `overlaps` is the clash rule and must be right by itself | Added `SeatingTest` |
 | `RestaurantApiApplication.main` | Not behaviour: the entry point | Excluded, as above |
+| The not-found branches of `TableService` and `ReservationService` update and delete | Once these checked existence directly instead of reusing `get`'s lookup, no test sent `PUT` or `DELETE` to an unknown id | Added `UnknownIdApiTest` |
 
 No test was written only to raise the number.
 
@@ -54,10 +55,13 @@ wrong. Three things were done about that:
   | The table check removed from the legacy update | `ReservationUpdateApiTest` |
   | The legacy update allowed to overlap any reservation | `SlotClashApiTest.refusesLegacyMove_WhenAnotherReservationHoldsTheSlot` |
 
-- **Mutation testing (PIT) was run once, by hand, outside the build.** It killed 143 of 149
-  mutants. Two survivors were real gaps in the legacy update path, now covered by the last
-  two rows above. The rest are listed under Limits. PIT is not part of `mvn verify`; adding
-  it is the next step if the team adopts it.
+- **Mutation testing (PIT) is configured in the pom and run on demand**, outside
+  `mvn verify` because a full run takes about 16 minutes:
+  `mvn test-compile org.pitest:pitest-maven:mutationCoverage`. The last full run killed 225 of
+  233 mutants. Four survivors were exception messages that no test checked: `ExceptionCauseTest`
+  now asserts their text, and a run over the exception classes kills all of them, so 229 of
+  233 are caught. An earlier run found two real gaps in the legacy update path, covered by
+  the last two rows above. The rest are listed under Limits.
 
 ## Limits
 
@@ -65,16 +69,18 @@ wrong. Three things were done about that:
   runs 50 rounds of simultaneous requests and fails if any round double-books. A race too
   rare for 50 rounds would not show. The guarantee also holds only within one running instance
   (design note, section 9).
-- **The starter's tests were kept as they were.** `TableApiTest` and `ReservationApiTest` keep
-  the starter's naming and layout, and all 13 still pass, so the legacy routes answer
-  successful requests as before.
-  The one test added to `ReservationApiTest` follows that file's style. Later tests of the
-  legacy routes, in `ReservationUpdateApiTest` and `SlotClashApiTest`, use the new style.
+- **The starter's tests keep every check they had.** `TableApiTest` and `ReservationApiTest`
+  keep the starter's naming and layout, and the legacy routes answer successful requests as
+  before. Three starter tests that checked two behaviours each were split into one test per
+  behaviour, and the guest data was replaced with synthetic values.
+  The one test added to `TableApiTest` follows that file's style. Later tests of the legacy
+  routes, in `ReservationUpdateApiTest`, `SlotClashApiTest`, `LegacyInputLimitsApiTest` and
+  `UnknownIdApiTest`, use the new style.
 - **Four mutants from the PIT run are still not caught.** None is a missing business rule:
-  - In `BookingRepository`, the failed path of the atomic swap is only reached in a race.
-  - In `SlotGuard`, removing the unlock goes unnoticed while each test thread takes the lock
-    once.
-  - `Reservation.getPhone` is never asserted.
+  - In `BookingRepository` and `IdempotencyRepository`, the failed path of the atomic swap is
+    only reached in a race.
+  - In `InMemoryBookingHistory`, the filter that picks one booking's events is not caught
+    because no test reads the history of a booking while another booking has events.
   - In `GlobalExceptionHandler`, the lambda that picks the innermost field name never runs on
     a path with two names.
 - **The OpenAPI tests check the documented contract, not the running server.** The served spec

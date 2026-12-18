@@ -38,16 +38,17 @@ A booking needs an `Idempotency-Key` header: a new value per booking attempt (a 
 app; any text up to 255 characters works), resent unchanged on every retry of that attempt.
 
 ```bash
-KEY=$(uuidgen)    # one new key per booking attempt
+KEY=$(uuidgen)                 # one new key per booking attempt
+DATE=$(date -d '+7 days' +%F)  # a week from today; on macOS: date -v+7d +%F
 curl -i -X POST http://localhost:8080/api/bookings \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: $KEY" \
-  -d '{"tableId": 3, "date": "2026-12-24", "time": "19:30", "partySize": 3,
+  -d '{"tableId": 3, "date": "'"$DATE"'", "time": "19:30", "partySize": 3,
        "guestName": "Test Guest", "phone": "0200000000"}'
 ```
 
-Set `date` to a day from today up to 90 days ahead. A date in the past, or further ahead,
-gets 400 instead of 201.
+The date must be from today up to 90 days ahead. A date in the past, or further ahead, gets
+400 instead of 201.
 
 Sending the same request again with the same `$KEY` returns the **same booking**, still 201, with
 `Idempotent-Replayed: true`. No second booking is made.
@@ -143,7 +144,7 @@ is a snapshot, and the booking response is what decides. [Design note, section 7
 
 ## Tests
 
-148 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+166 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
 tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
 check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
 number does and does not prove.
@@ -154,10 +155,10 @@ number does and does not prove.
   `repository`, `model`, `dto`, `exception`, `web`, `config`). This keeps to the starter. The
   AmaliTech standard's `com.amalitech` prefix was not adopted because renaming every package
   of an existing codebase would only create noise; the project's own convention takes
-  precedence where it is consistent.
+  precedence where it is consistent. The Maven `groupId` is `com.amalitech.training`, as in
+  the starter, so it does not match the package name.
 - **Indentation** is four spaces, as in the starter.
-- **New code** follows the AmaliTech Java standard. Starter files that were only touched
-  briefly keep their original style rather than being reformatted.
+- **All code**, starter files included, follows the AmaliTech Java standard.
 
 ## Known gaps
 
