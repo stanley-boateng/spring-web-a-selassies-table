@@ -115,6 +115,21 @@ class SlotClashApiTest {
     }
 
     @Test
+    void refusesLegacyMove_WhenAnotherReservationHoldsTheSlot() throws Exception {
+        String ontoReservationTwo = """
+                {"tableId":1,"date":"2026-12-12","time":"19:30","partySize":2,
+                 "guestName":"Test Guest","phone":"0200000000"}
+                """;
+
+        ResultActions result = mockMvc.perform(put("/api/reservations/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ontoReservationTwo));
+
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_TAKEN"));
+    }
+
+    @Test
     void movesLegacyReservation_WhenOnlyItsOwnSeatingOverlaps() throws Exception {
         String laterOnSameTable = """
                 {"tableId":2,"date":"2026-12-12","time":"19:30","partySize":4,
