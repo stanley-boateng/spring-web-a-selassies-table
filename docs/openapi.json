@@ -783,15 +783,18 @@
         "properties" : {
           "label" : {
             "type" : "string",
+            "maxLength" : 100,
             "minLength" : 1
           },
           "seats" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 20,
             "minimum" : 1
           },
           "area" : {
             "type" : "string",
+            "maxLength" : 100,
             "minLength" : 1
           }
         },
@@ -862,14 +865,17 @@
           "partySize" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 20,
             "minimum" : 1
           },
           "guestName" : {
             "type" : "string",
+            "maxLength" : 100,
             "minLength" : 1
           },
           "phone" : {
             "type" : "string",
+            "maxLength" : 100,
             "minLength" : 1
           }
         },

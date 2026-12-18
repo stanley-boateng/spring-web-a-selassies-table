@@ -362,7 +362,8 @@ not prove, are in the [coverage note](coverage-note.md).
   need staff and app credentials before go-live.
 - **No limits on stored keys.** Idempotency keys are kept until restart (section 2). Guest
   name (100 characters) and phone (7 to 20 digits or spaces) are bounded, so one request
-  cannot store an unbounded value; legacy reservations are not bounded.
+  cannot store an unbounded value. Legacy reservations and tables are bounded too: text up to
+  100 characters, party size and seats up to 20.
 - **Little operational logging.** Only unexpected faults (500) are logged. Keys marked
   `FAILED` and cancellations are not; adding id-only logs (never names or phones) is the
   first step before running this in production.
