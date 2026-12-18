@@ -1,5 +1,7 @@
 package com.selassies.table.controller;
 
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
+
 import com.selassies.table.dto.AvailabilityQuery;
 import com.selassies.table.dto.TableResponse;
 import com.selassies.table.web.GlobalExceptionHandler.ApiError;
@@ -20,7 +22,7 @@ interface AvailabilityApi {
     @ApiResponse(responseCode = "200", description = "The free tables; empty when none fits")
     @ApiResponse(responseCode = "400", description = "VALIDATION_FAILED: a parameter is missing"
             + " or malformed, the time is past or after 22:00, or partySize is below 1",
-            content = @Content(mediaType = "application/json",
+            content = @Content(mediaType = APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = ApiError.class)))
     List<TableResponse> freeTables(AvailabilityQuery query);
 }

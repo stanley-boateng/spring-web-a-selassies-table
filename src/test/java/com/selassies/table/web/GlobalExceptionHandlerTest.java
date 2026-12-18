@@ -23,4 +23,17 @@ class GlobalExceptionHandlerTest {
                 () -> assertEquals("1", result.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)),
                 () -> assertEquals("REQUEST_IN_PROGRESS", result.getBody().code()));
     }
+
+    @Test
+    void answersInternalErrorWithoutItsDetails_OnUnexpectedException() {
+        GlobalExceptionHandler sut = new GlobalExceptionHandler();
+
+        ResponseEntity<ApiError> result =
+                sut.unhandled(new IllegalStateException("storage offline at 10.0.0.5"));
+
+        assertAll(
+                () -> assertEquals(500, result.getStatusCode().value()),
+                () -> assertEquals("INTERNAL_ERROR", result.getBody().code()),
+                () -> assertEquals("Unexpected error", result.getBody().message()));
+    }
 }

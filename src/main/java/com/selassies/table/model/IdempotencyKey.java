@@ -6,7 +6,7 @@ import com.selassies.table.exception.InvalidRequestException;
 public record IdempotencyKey(String value) {
 
     public static final String HEADER = "Idempotency-Key";
-    static final int MAX_LENGTH = 255;
+    public static final int MAX_LENGTH = 255;
 
     /**
      * Checks the header value as received.

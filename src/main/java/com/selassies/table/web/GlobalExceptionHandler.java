@@ -7,25 +7,36 @@ import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.PartyTooLargeException;
 import com.selassies.table.exception.RequestInProgressException;
 import com.selassies.table.exception.SlotTakenException;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     /** Seconds a client should wait before retrying a request that is still being processed. */
+    private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     static final String RETRY_AFTER_SECONDS = "1";
+    private static final String BODY_FIELD = "body";
 
     /**
      * The one error shape for every endpoint. {@code code} is a stable, machine-readable reason;
@@ -61,6 +72,21 @@ public class GlobalExceptionHandler {
                 .forEach(f -> fields.put(f.getField(), problemWith(f)));
         return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
                 .withFields(fields));
+    }
+
+    /**
+     * A body that cannot be read. A value Jackson could not map is reported against its field,
+     * like any other invalid field. The cause is Jackson's own exception: its root cause would be
+     * the parser's, such as a DateTimeParseException, which no longer knows the field.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> unreadableBody(HttpMessageNotReadableException ex) {
+        if (ex.getCause() instanceof MismatchedInputException mismatch) {
+            return fieldOf(mismatch)
+                    .map(field -> badRequest(field, problemWithValue(mismatch)))
+                    .orElseGet(() -> badRequest(BODY_FIELD, "must be a JSON object"));
+        }
+        return badRequest(BODY_FIELD, "must be valid JSON");
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
@@ -109,6 +135,42 @@ public class GlobalExceptionHandler {
             return "has an invalid value: " + error.getRejectedValue();
         }
         return error.getDefaultMessage();
+    }
+
+    /** The innermost named field on the path to the bad value, if there is one. */
+    private static Optional<String> fieldOf(MismatchedInputException mismatch) {
+        return mismatch.getPath().stream()
+                .map(JacksonException.Reference::getPropertyName)
+                .filter(Objects::nonNull)
+                .reduce((outer, inner) -> inner);
+    }
+
+    private static String problemWithValue(MismatchedInputException mismatch) {
+        if (mismatch instanceof InvalidFormatException invalid) {
+            return "has an invalid value: " + invalid.getValue();
+        }
+        return "is missing or has the wrong type";
+    }
+
+    /**
+     * The last resort, so no error leaves the API in another shape. Spring's own exceptions
+     * (unknown path, wrong method, wrong media type) keep their status and headers; anything
+     * else is a fault, logged in full here and reported to the client without its details.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> unhandled(Exception ex) {
+        if (ex instanceof ErrorResponse framework) {
+            return frameworkError(framework);
+        }
+        LOG.error("Unexpected error while handling a request", ex);
+        return respond(ApiError.of(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
+                "Unexpected error"));
+    }
+
+    private static ResponseEntity<ApiError> frameworkError(ErrorResponse framework) {
+        HttpStatus status = HttpStatus.valueOf(framework.getStatusCode().value());
+        ApiError body = ApiError.of(status, status.name(), framework.getBody().getDetail());
+        return ResponseEntity.status(status).headers(framework.getHeaders()).body(body);
     }
 
     private static ResponseEntity<ApiError> badRequest(String field, String problem) {

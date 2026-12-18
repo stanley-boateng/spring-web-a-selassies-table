@@ -13,18 +13,21 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/tables")
-public class TableController {
+public class TableController implements TableApi {
 
     private final TableService service;
 
     public TableController(TableService service) { this.service = service; }
 
+    @Override
     @GetMapping
     public List<TableResponse> list() { return service.list(); }
 
+    @Override
     @GetMapping("/{id}")
     public TableResponse get(@PathVariable Long id) { return service.get(id); }
 
+    @Override
     @PostMapping
     public ResponseEntity<TableResponse> create(@Valid @RequestBody TableRequest request) {
         TableResponse created = service.create(request);
@@ -33,11 +36,13 @@ public class TableController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Override
     @PutMapping("/{id}")
     public TableResponse update(@PathVariable Long id, @Valid @RequestBody TableRequest request) {
         return service.update(id, request);
     }
 
+    @Override
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);

@@ -16,7 +16,8 @@
   "paths" : {
     "/api/tables/{id}" : {
       "get" : {
-        "tags" : [ "table-controller" ],
+        "tags" : [ "Tables" ],
+        "summary" : "Fetch one table",
         "operationId" : "get",
         "parameters" : [ {
           "name" : "id",
@@ -29,7 +30,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "The table",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -37,11 +38,22 @@
                 }
               }
             }
+          },
+          "404" : {
+            "description" : "NOT_FOUND: no table with this id",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
       "put" : {
-        "tags" : [ "table-controller" ],
+        "tags" : [ "Tables" ],
+        "summary" : "Change a table",
         "operationId" : "update",
         "parameters" : [ {
           "name" : "id",
@@ -64,7 +76,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "The changed table",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -72,11 +84,33 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "VALIDATION_FAILED: see fields",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "NOT_FOUND: no table with this id",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
       "delete" : {
-        "tags" : [ "table-controller" ],
+        "tags" : [ "Tables" ],
+        "summary" : "Remove a table",
+        "description" : "Removes it even when bookings or reservations still use it.",
         "operationId" : "delete",
         "parameters" : [ {
           "name" : "id",
@@ -88,15 +122,26 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "description" : "OK"
+          "204" : {
+            "description" : "Removed"
+          },
+          "404" : {
+            "description" : "NOT_FOUND: no table with this id",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/reservations/{id}" : {
       "get" : {
-        "tags" : [ "reservation-controller" ],
+        "tags" : [ "Reservations (existing)" ],
+        "summary" : "Fetch one reservation",
         "operationId" : "get_1",
         "parameters" : [ {
           "name" : "id",
@@ -109,7 +154,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "The reservation",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -117,11 +162,23 @@
                 }
               }
             }
+          },
+          "404" : {
+            "description" : "NOT_FOUND: no reservation with this id",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
       "put" : {
-        "tags" : [ "reservation-controller" ],
+        "tags" : [ "Reservations (existing)" ],
+        "summary" : "Change a reservation",
+        "description" : "Overwrites it; the earlier version is not kept.",
         "operationId" : "update_1",
         "parameters" : [ {
           "name" : "id",
@@ -144,7 +201,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "The changed reservation",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -152,11 +209,43 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "VALIDATION_FAILED: see fields",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "NOT_FOUND: no such reservation or table",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "SLOT_TAKEN: the table is held within two hours of this time by a booking or another reservation",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
       "delete" : {
-        "tags" : [ "reservation-controller" ],
+        "tags" : [ "Reservations (existing)" ],
+        "summary" : "Delete a reservation",
+        "description" : "Removes it from storage.",
         "operationId" : "delete_1",
         "parameters" : [ {
           "name" : "id",
@@ -168,19 +257,30 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "description" : "OK"
+          "204" : {
+            "description" : "Deleted"
+          },
+          "404" : {
+            "description" : "NOT_FOUND: no reservation with this id",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/tables" : {
       "get" : {
-        "tags" : [ "table-controller" ],
+        "tags" : [ "Tables" ],
+        "summary" : "List the tables",
         "operationId" : "list",
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "The tables",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -195,7 +295,8 @@
         }
       },
       "post" : {
-        "tags" : [ "table-controller" ],
+        "tags" : [ "Tables" ],
+        "summary" : "Add a table",
         "operationId" : "create",
         "requestBody" : {
           "content" : {
@@ -208,12 +309,28 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Added",
+            "headers" : {
+              "Location" : {
+                "description" : "URL of the table",
+                "style" : "simple"
+              }
+            },
             "content" : {
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TableResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "VALIDATION_FAILED: see fields",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -223,7 +340,8 @@
     },
     "/api/reservations" : {
       "get" : {
-        "tags" : [ "reservation-controller" ],
+        "tags" : [ "Reservations (existing)" ],
+        "summary" : "List reservations, optionally on one date",
         "operationId" : "list_1",
         "parameters" : [ {
           "name" : "date",
@@ -236,7 +354,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "The reservations",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -247,11 +365,22 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "VALIDATION_FAILED: date not yyyy-MM-dd",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
       "post" : {
-        "tags" : [ "reservation-controller" ],
+        "tags" : [ "Reservations (existing)" ],
+        "summary" : "Make a reservation",
         "operationId" : "create_1",
         "requestBody" : {
           "content" : {
@@ -264,12 +393,48 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Made",
+            "headers" : {
+              "Location" : {
+                "description" : "URL of the reservation",
+                "style" : "simple"
+              }
+            },
             "content" : {
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ReservationResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "VALIDATION_FAILED: see fields",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "NOT_FOUND: the table does not exist",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "SLOT_TAKEN: the table is held within two hours of this time by a booking or another reservation",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
                 }
               }
             }
@@ -368,7 +533,7 @@
             }
           },
           "400" : {
-            "description" : "VALIDATION_FAILED: missing key, invalid field, date in the past or start after 22:00; see fields",
+            "description" : "VALIDATION_FAILED: missing key, invalid field, body not JSON, date in the past or start after 22:00; see fields",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -631,6 +796,34 @@
         },
         "required" : [ "area", "label" ]
       },
+      "ApiError" : {
+        "type" : "object",
+        "properties" : {
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "fields" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "TableResponse" : {
         "type" : "object",
         "properties" : {
@@ -734,42 +927,16 @@
           },
           "guestName" : {
             "type" : "string",
+            "maxLength" : 100,
             "minLength" : 1
           },
           "phone" : {
             "type" : "string",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "\\+?[0-9 ]{7,20}"
           }
         },
-        "required" : [ "date", "guestName", "phone", "tableId", "time" ]
-      },
-      "ApiError" : {
-        "type" : "object",
-        "properties" : {
-          "timestamp" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "error" : {
-            "type" : "string"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "fields" : {
-            "type" : "object",
-            "additionalProperties" : {
-              "type" : "string"
-            }
-          }
-        }
+        "required" : [ "date", "guestName", "partySize", "phone", "tableId", "time" ]
       },
       "BookingResponse" : {
         "type" : "object",

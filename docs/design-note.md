@@ -320,7 +320,8 @@ that are free for that seating and big enough for the party, smallest fitting ta
 | Rules | Party larger than seats | 422 `PARTY_TOO_LARGE` |
 | Rules | Unknown table | 404 |
 | Input | Missing, blank or 256-character key | 400 on `Idempotency-Key` |
-| Input | Missing or invalid fields; names with surrounding spaces | 400 per field; spaces trimmed |
+| Input | Missing or invalid fields; names with surrounding spaces; a name over 100 characters, a phone that is not a phone number; a body that is not JSON or has a value of the wrong type | 400 per field; spaces trimmed |
+| Error shape | Unknown path, wrong verb, wrong media type, an unexpected fault | 404, 405 with `Allow`, 415, 500, all as `ApiError` |
 | Reads | Get, list by date (confirmed only), get a cancelled booking | 200, 200, 410 |
 | Cancel | Delete, delete again, history | 204, 204 and no second event, `CREATED` + `CANCELLED` |
 | Availability | Free tables, a taken table, a cancelled booking's table, a table too small, nothing fits, bad input | Listed smallest first, not listed, listed, not listed, empty 200, 400 |
@@ -351,4 +352,13 @@ uncovered will be reported honestly in the README.
 - **No authentication.** Anyone who can reach the API can create, read and cancel bookings and
   read history, including phone numbers. That is the starter's existing state; production would
   need staff and app credentials before go-live.
-- **No limits on stored keys.** Idempotency keys are kept until restart (section 2).
+- **No limits on stored keys.** Idempotency keys are kept until restart (section 2). Guest
+  name (100 characters) and phone (7 to 20 digits or spaces) are bounded, so one request
+  cannot store an unbounded value; legacy reservations are not bounded.
+- **Little operational logging.** Only unexpected faults (500) are logged. Keys marked
+  `FAILED` and cancellations are not; adding id-only logs (never names or phones) is the
+  first step before running this in production.
+- **Personal data in `toString()`.** The booking records print the guest's name and phone if
+  logged whole. Nothing logs them today; a masked `toString()` would make that safe for good.
+- **Availability reloads the day's bookings per table.** Cheap in memory; with a database it
+  should load the date's seatings once.

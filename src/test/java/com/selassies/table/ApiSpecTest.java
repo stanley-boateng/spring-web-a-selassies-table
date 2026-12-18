@@ -114,6 +114,66 @@ class ApiSpecTest {
                         .value(containsInAnyOrder("200", "400")));
     }
 
+    @Test
+    void documentsRealOutcomes_OnLegacyTableRoutes() throws Exception {
+        String tables = "$.paths['/api/tables']";
+        String table = "$.paths['/api/tables/{id}']";
+
+        ResultActions result = mockMvc.perform(get(SPEC_URL));
+
+        result.andExpect(jsonPath(tables + ".get.responses.keys()")
+                        .value(containsInAnyOrder("200")))
+                .andExpect(jsonPath(tables + ".post.responses.keys()")
+                        .value(containsInAnyOrder("201", "400")))
+                .andExpect(jsonPath(table + ".get.responses.keys()")
+                        .value(containsInAnyOrder("200", "404")))
+                .andExpect(jsonPath(table + ".put.responses.keys()")
+                        .value(containsInAnyOrder("200", "400", "404")))
+                .andExpect(jsonPath(table + ".delete.responses.keys()")
+                        .value(containsInAnyOrder("204", "404")));
+    }
+
+    @Test
+    void documentsRealOutcomes_OnLegacyReservationRoutes() throws Exception {
+        String reservations = "$.paths['/api/reservations']";
+        String reservation = "$.paths['/api/reservations/{id}']";
+
+        ResultActions result = mockMvc.perform(get(SPEC_URL));
+
+        result.andExpect(jsonPath(reservations + ".get.responses.keys()")
+                        .value(containsInAnyOrder("200", "400")))
+                .andExpect(jsonPath(reservations + ".post.responses.keys()")
+                        .value(containsInAnyOrder("201", "400", "404", "409")))
+                .andExpect(jsonPath(reservation + ".get.responses.keys()")
+                        .value(containsInAnyOrder("200", "404")))
+                .andExpect(jsonPath(reservation + ".put.responses.keys()")
+                        .value(containsInAnyOrder("200", "400", "404", "409")))
+                .andExpect(jsonPath(reservation + ".delete.responses.keys()")
+                        .value(containsInAnyOrder("204", "404")));
+    }
+
+    @Test
+    void namesSlotTaken_OnLegacyReservationWrites() throws Exception {
+        String conflict = ".responses['409'].description";
+
+        ResultActions result = mockMvc.perform(get(SPEC_URL));
+
+        result.andExpect(jsonPath("$.paths['/api/reservations'].post" + conflict)
+                        .value(containsString("SLOT_TAKEN")))
+                .andExpect(jsonPath("$.paths['/api/reservations/{id}'].put" + conflict)
+                        .value(containsString("SLOT_TAKEN")));
+    }
+
+    @Test
+    void documentsLocationHeader_OnLegacyCreates() throws Exception {
+        ResultActions result = mockMvc.perform(get(SPEC_URL));
+
+        result.andExpect(jsonPath("$.paths['/api/tables'].post.responses['201'].headers.keys()")
+                        .value(containsInAnyOrder("Location")))
+                .andExpect(jsonPath("$.paths['/api/reservations'].post.responses['201']"
+                        + ".headers.keys()").value(containsInAnyOrder("Location")));
+    }
+
     /**
      * Keeps docs/openapi.json honest. The generated spec is always written to
      * target/openapi.json; when this fails, copy that file over docs/openapi.json.

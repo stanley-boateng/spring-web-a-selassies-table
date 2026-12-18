@@ -58,20 +58,23 @@ invalid input and is empty otherwise:
   "status": 409,
   "error": "Conflict",
   "code": "SLOT_TAKEN",
-  "message": "Table 3 is already booked within two hours of 19:30 on 2026-12-24",
+  "message": "Table 3 is already booked within 2 hours of 19:30 on 2026-12-24",
   "fields": {}
 }
 ```
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid field, a time in the past or after the 22:00 last seating |
-| 404 | `NOT_FOUND` | No such table or booking |
+| 400 | `VALIDATION_FAILED` | Missing or bad key, invalid or missing field (named in `fields`), a body that is not JSON, a name over 100 characters, a phone that is not 7 to 20 digits or spaces, a time in the past or after the 22:00 last seating |
+| 404 | `NOT_FOUND` | No such table, booking or path |
+| 405 | `METHOD_NOT_ALLOWED` | The path does not take this verb; `Allow` lists those it does |
 | 409 | `SLOT_TAKEN` | The table is booked within two hours of this time |
 | 409 | `REQUEST_IN_PROGRESS` | The first request with this key is still running; retry after `Retry-After` seconds |
 | 410 | `BOOKING_CANCELLED` | The booking, or the one this key made, was cancelled |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The body is not sent as `application/json` |
 | 422 | `KEY_REUSED` | The key was already used with a different body |
 | 422 | `PARTY_TOO_LARGE` | The party does not fit the table |
+| 500 | `INTERNAL_ERROR` | A fault on the server; details are logged, not returned |
 
 ## The existing endpoints
 
@@ -88,8 +91,8 @@ invalid input and is empty otherwise:
 | PUT | `/api/reservations/{id}` | Change a reservation |
 | DELETE | `/api/reservations/{id}` | Cancel a reservation |
 
-They behave as before, and the starter's tests for them all still pass, **with one deliberate
-change:** a legacy `POST` or `PUT` that would overlap a booking or another reservation on the
+They behave as before, and the starter's tests for them all still pass. The OpenAPI spec now
+documents their real statuses too. **One deliberate change:** a legacy `POST` or `PUT` that would overlap a booking or another reservation on the
 same table now gets **409 `SLOT_TAKEN`**. Without it, the old routes could still double-book
 a table that the new feature had promised to someone. The design note (section 4) explains why
 this change was worth making to a route the app depends on.
@@ -130,7 +133,7 @@ is a snapshot, and the booking response is what decides. [Design note, section 7
 
 ## Tests
 
-93 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+112 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
 tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
 check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
 number does and does not prove.

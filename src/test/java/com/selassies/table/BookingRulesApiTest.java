@@ -26,6 +26,7 @@ class BookingRulesApiTest {
 
     private static final String KEY_FIELD = "$.fields['" + IDEMPOTENCY_KEY_HEADER + "']";
     private static final int MAX_KEY_LENGTH = 255;
+    private static final int MAX_NAME_LENGTH = 100;
 
     @Autowired
     private MockMvc mockMvc;
@@ -96,6 +97,56 @@ class BookingRulesApiTest {
         result.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.guestName").value("Yaa Boateng"))
                 .andExpect(jsonPath("$.phone").value("0209988776"));
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenGuestNameIsExactlyAtLimit() throws Exception {
+        String body = BOOKING.replace("Yaa Boateng", "Y".repeat(MAX_NAME_LENGTH));
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenGuestNameIsLongerThanLimit() throws Exception {
+        String body = BOOKING.replace("Yaa Boateng", "Y".repeat(MAX_NAME_LENGTH + 1));
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.guestName").exists());
+    }
+
+    @Test
+    void createsBooking_OnPost_WhenPhoneIsInInternationalFormat() throws Exception {
+        String body = BOOKING.replace("0209988776", "+233 20 998 8776");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.phone").value("+233 20 998 8776"));
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenPhoneIsNotAPhoneNumber() throws Exception {
+        String body = BOOKING.replace("0209988776", "call me maybe");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phone")
+                        .value("must be 7 to 20 digits or spaces, optionally after a +"));
+    }
+
+    @Test
+    void rejectsBooking_OnPost_WhenPhoneIsTooShort() throws Exception {
+        String body = BOOKING.replace("0209988776", "020998");
+
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phone").exists());
     }
 
     @Test
