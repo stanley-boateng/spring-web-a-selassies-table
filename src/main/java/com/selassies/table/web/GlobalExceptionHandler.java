@@ -10,6 +10,7 @@ import com.selassies.table.exception.SlotTakenException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -57,7 +58,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
-                .forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
+                .forEach(f -> fields.put(f.getField(), problemWith(f)));
         return respond(ApiError.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request")
                 .withFields(fields));
     }
@@ -100,6 +101,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
                 .body(body);
+    }
+
+    /** A value that could not be converted gets a plain message, not Spring's type names. */
+    private static String problemWith(FieldError error) {
+        if (error.isBindingFailure()) {
+            return "has an invalid value: " + error.getRejectedValue();
+        }
+        return error.getDefaultMessage();
     }
 
     private static ResponseEntity<ApiError> badRequest(String field, String problem) {

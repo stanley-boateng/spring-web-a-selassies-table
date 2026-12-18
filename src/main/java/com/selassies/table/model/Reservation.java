@@ -30,4 +30,8 @@ public class Reservation {
     public int getPartySize() { return partySize; }
     public String getGuestName() { return guestName; }
     public String getPhone() { return phone; }
+
+    public Seating seating() {
+        return new Seating(tableId, date, time);
+    }
 }

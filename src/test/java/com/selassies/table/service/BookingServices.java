@@ -16,7 +16,8 @@ final class BookingServices {
     static BookingService build(BookingRepository bookings,
                                 IdempotencyRepository idempotencyRecords,
                                 BookingHistory history) {
-        SlotGuard slotGuard = new SlotGuard(bookings, new ReservationRepository());
+        SlotGuard slotGuard =
+                new SlotGuard(new SlotOccupancy(bookings, new ReservationRepository()));
         BookingDesk desk = new BookingDesk(new DiningTableRepository(), bookings, slotGuard);
         IdempotentBookingCreator creator =
                 new IdempotentBookingCreator(idempotencyRecords, desk, bookings, history);

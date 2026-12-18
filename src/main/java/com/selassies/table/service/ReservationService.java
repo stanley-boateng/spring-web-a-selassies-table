@@ -40,7 +40,7 @@ public class ReservationService {
     public ReservationResponse create(ReservationRequest request) {
         requireTable(request.tableId());
         Reservation reservation = toReservation(null, request);
-        Reservation saved = slotGuard.saveIfFree(SlotGuard.seatingOf(reservation),
+        Reservation saved = slotGuard.saveIfFree(reservation.seating(),
                 () -> reservations.save(reservation));
         return toResponse(saved);
     }
@@ -54,7 +54,7 @@ public class ReservationService {
         find(id);
         requireTable(request.tableId());
         Reservation reservation = toReservation(id, request);
-        Reservation saved = slotGuard.moveIfFree(id, SlotGuard.seatingOf(reservation),
+        Reservation saved = slotGuard.moveIfFree(id, reservation.seating(),
                 () -> reservations.save(reservation));
         return toResponse(saved);
     }

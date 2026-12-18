@@ -1,13 +1,9 @@
 package com.selassies.table.service;
 
 import com.selassies.table.exception.SlotTakenException;
-import com.selassies.table.model.Booking;
-import com.selassies.table.model.Reservation;
 import com.selassies.table.model.Seating;
-import com.selassies.table.repository.BookingRepository;
-import com.selassies.table.repository.ReservationRepository;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Predicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
@@ -23,12 +19,10 @@ import org.springframework.stereotype.Component;
 public class SlotGuard {
 
     private final ReentrantLock lock = new ReentrantLock();
-    private final BookingRepository bookings;
-    private final ReservationRepository reservations;
+    private final SlotOccupancy occupancy;
 
-    public SlotGuard(BookingRepository bookings, ReservationRepository reservations) {
-        this.bookings = bookings;
-        this.reservations = reservations;
+    public SlotGuard(SlotOccupancy occupancy) {
+        this.occupancy = occupancy;
     }
 
     /**
@@ -37,7 +31,7 @@ public class SlotGuard {
      * @throws SlotTakenException if the seating overlaps another one on the same table
      */
     public <T> T saveIfFree(Seating seating, Supplier<T> save) {
-        return runIfFree(seating, reservation -> false, save);
+        return runIfFree(seating, () -> occupancy.isTaken(seating), save);
     }
 
     /**
@@ -46,33 +40,18 @@ public class SlotGuard {
      * @throws SlotTakenException if the seating overlaps another one on the same table
      */
     public <T> T moveIfFree(Long reservationId, Seating seating, Supplier<T> save) {
-        return runIfFree(seating, reservation -> reservation.getId().equals(reservationId), save);
+        return runIfFree(seating, () -> occupancy.isTakenExcept(seating, reservationId), save);
     }
 
-    private <T> T runIfFree(Seating seating, Predicate<Reservation> isMoving, Supplier<T> save) {
+    private <T> T runIfFree(Seating seating, BooleanSupplier isTaken, Supplier<T> save) {
         lock.lock();
         try {
-            if (isTaken(seating, isMoving)) {
+            if (isTaken.getAsBoolean()) {
                 throw new SlotTakenException(seating);
             }
             return save.get();
         } finally {
             lock.unlock();
         }
-    }
-
-    private boolean isTaken(Seating seating, Predicate<Reservation> isMoving) {
-        boolean heldByBooking = bookings.findConfirmedByDate(seating.date()).stream()
-                .map(Booking::seating)
-                .anyMatch(seating::overlaps);
-        boolean heldByReservation = reservations.findByDate(seating.date()).stream()
-                .filter(isMoving.negate())
-                .map(SlotGuard::seatingOf)
-                .anyMatch(seating::overlaps);
-        return heldByBooking || heldByReservation;
-    }
-
-    static Seating seatingOf(Reservation reservation) {
-        return new Seating(reservation.getTableId(), reservation.getDate(), reservation.getTime());
     }
 }

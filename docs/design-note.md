@@ -281,7 +281,10 @@ that are free for that seating and big enough for the party, smallest fitting ta
 **Rules:**
 
 - The same checks as a booking: a date and time not in the past, a start no later than
-  22:00, a party size of at least 1. Bad input returns **400** with field detail.
+  22:00, a party size of at least 1. Bad input returns **400** with field detail. The time is
+  written `HH:mm`, as in a booking.
+- When no table fits, the answer is **200 with an empty list**, not 404: the search worked and
+  found nothing, which is the host's cue to offer another time.
 - A table counts as free when no confirmed booking and no legacy reservation overlaps the
   2-hour seating, using the same overlap rule as the clash check (one shared piece of code).
 - It only reads, so it needs no key and no lock. The answer is a snapshot: a table listed as
@@ -320,7 +323,7 @@ that are free for that seating and big enough for the party, smallest fitting ta
 | Input | Missing or invalid fields; names with surrounding spaces | 400 per field; spaces trimmed |
 | Reads | Get, list by date (confirmed only), get a cancelled booking | 200, 200, 410 |
 | Cancel | Delete, delete again, history | 204, 204 and no second event, `CREATED` + `CANCELLED` |
-| Availability | Free tables, a taken table, a table too small, bad input | Listed, not listed, not listed, 400 |
+| Availability | Free tables, a taken table, a cancelled booking's table, a table too small, nothing fits, bad input | Listed smallest first, not listed, listed, not listed, empty 200, 400 |
 | Legacy | The 13 existing tests, unchanged | All pass |
 | Legacy | Legacy POST or PUT onto a taken slot | 409 `SLOT_TAKEN` |
 
