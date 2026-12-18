@@ -11,3 +11,6 @@ target/
 # Local Postman workspace, not part of the project
 postman/
 .postman/
+
+# Process id file written when the app is started in the background
+*.pid
