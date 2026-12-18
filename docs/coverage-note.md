@@ -2,11 +2,11 @@
 
 ## The numbers
 
-`mvn test` runs 120 tests and measures them with JaCoCo 0.8.14.
+`mvn test` runs 148 tests and measures them with JaCoCo 0.8.14.
 
 | Measure | Covered |
 | --- | --- |
-| Lines | 420 of 420 (100%) |
+| Lines | 460 of 460 (100%) |
 | Branches | 74 of 74 (100%) |
 | Classes measured | 48 |
 
