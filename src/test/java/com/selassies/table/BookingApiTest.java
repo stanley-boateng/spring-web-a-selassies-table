@@ -44,8 +44,8 @@ class BookingApiTest {
                 .andExpect(jsonPath("$.date").value("2026-12-24"))
                 .andExpect(jsonPath("$.time").value("19:30:00"))
                 .andExpect(jsonPath("$.partySize").value(3))
-                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"))
-                .andExpect(jsonPath("$.phone").value("0209988776"))
+                .andExpect(jsonPath("$.guestName").value("Test Guest"))
+                .andExpect(jsonPath("$.phone").value("0200000000"))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
 
@@ -60,7 +60,7 @@ class BookingApiTest {
                 .andExpect(header().string(REPLAYED_HEADER, "true"))
                 .andExpect(header().string("Location", endsWith("/api/bookings/1")))
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"));
+                .andExpect(jsonPath("$.guestName").value("Test Guest"));
     }
 
     @Test
@@ -79,7 +79,7 @@ class BookingApiTest {
         String key = newIdempotencyKey();
         postBooking(key, BOOKING);
         String reordered = """
-                {"phone":"0209988776","guestName":"Yaa Boateng","partySize":3,
+                {"phone":"0200000000","guestName":"Test Guest","partySize":3,
                  "time":"19:30","date":"2026-12-24","tableId":3}
                 """;
 

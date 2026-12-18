@@ -95,11 +95,11 @@ class BookingServiceTest {
     }
 
     private static BookingRequest request() {
-        return new BookingRequest(3L, DATE, TIME, 3, "Yaa Boateng", "0209988776");
+        return new BookingRequest(3L, DATE, TIME, 3, "Test Guest", "0200000000");
     }
 
     private static Booking requested() {
-        return Booking.confirmed(3L, DATE, TIME, 3, "Yaa Boateng", "0209988776");
+        return Booking.confirmed(3L, DATE, TIME, 3, "Test Guest", "0200000000");
     }
 
     private static final class StorageFailure extends RuntimeException {

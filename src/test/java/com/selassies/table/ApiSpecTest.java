@@ -7,7 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +29,6 @@ class ApiSpecTest {
     private static final Path COMMITTED_SPEC = Path.of("docs", "openapi.json");
     private static final Path GENERATED_SPEC = Path.of("target", "openapi.json");
     private static final String BOOKINGS = "$.paths['/api/bookings']";
-    private static final String BOOKING = "$.paths['/api/bookings/{id}']";
     private static final String CREATE = BOOKINGS + ".post";
 
     @Autowired
@@ -63,18 +66,18 @@ class ApiSpecTest {
                 .value(containsInAnyOrder("Retry-After")));
     }
 
-    @Test
-    void namesTheErrorCodes_OnCreateFailures() throws Exception {
+    @ParameterizedTest(name = "{1} under {0}")
+    @CsvSource({
+        "409, SLOT_TAKEN",
+        "409, REQUEST_IN_PROGRESS",
+        "422, KEY_REUSED",
+        "422, PARTY_TOO_LARGE"
+    })
+    void namesTheErrorCode_OnCreateFailure(String status, String code) throws Exception {
         ResultActions result = mockMvc.perform(get(SPEC_URL));
 
-        result.andExpect(jsonPath(CREATE + ".responses['409'].description")
-                        .value(containsString("SLOT_TAKEN")))
-                .andExpect(jsonPath(CREATE + ".responses['409'].description")
-                        .value(containsString("REQUEST_IN_PROGRESS")))
-                .andExpect(jsonPath(CREATE + ".responses['422'].description")
-                        .value(containsString("KEY_REUSED")))
-                .andExpect(jsonPath(CREATE + ".responses['422'].description")
-                        .value(containsString("PARTY_TOO_LARGE")));
+        result.andExpect(jsonPath(CREATE + ".responses['" + status + "'].description")
+                .value(containsString(code)));
     }
 
     @Test
@@ -88,18 +91,19 @@ class ApiSpecTest {
                                 "message", "fields")));
     }
 
-    @Test
-    void documentsOutcomes_OnReadCancelAndHistory() throws Exception {
+    @ParameterizedTest(name = "{0} {1} answers {2}")
+    @CsvSource({
+        "GET, /api/bookings, 200 400",
+        "GET, /api/bookings/{id}, 200 404 410",
+        "DELETE, /api/bookings/{id}, 204 404",
+        "GET, /api/bookings/{id}/history, 200 404"
+    })
+    void documentsRealOutcomes_OnReadCancelAndHistory(String method, String path, String statuses)
+            throws Exception {
         ResultActions result = mockMvc.perform(get(SPEC_URL));
 
-        result.andExpect(jsonPath(BOOKINGS + ".get.responses.keys()")
-                        .value(containsInAnyOrder("200", "400")))
-                .andExpect(jsonPath(BOOKING + ".get.responses.keys()")
-                        .value(containsInAnyOrder("200", "404", "410")))
-                .andExpect(jsonPath(BOOKING + ".delete.responses.keys()")
-                        .value(containsInAnyOrder("204", "404")))
-                .andExpect(jsonPath("$.paths['/api/bookings/{id}/history'].get.responses.keys()")
-                        .value(containsInAnyOrder("200", "404")));
+        result.andExpect(jsonPath(operation(method, path) + ".responses.keys()")
+                .value(containsInAnyOrder(statuses.split(" "))));
     }
 
     @Test
@@ -114,64 +118,46 @@ class ApiSpecTest {
                         .value(containsInAnyOrder("200", "400")));
     }
 
-    @Test
-    void documentsRealOutcomes_OnLegacyTableRoutes() throws Exception {
-        String tables = "$.paths['/api/tables']";
-        String table = "$.paths['/api/tables/{id}']";
-
+    @ParameterizedTest(name = "{0} {1} answers {2}")
+    @CsvSource({
+        "GET, /api/tables, 200",
+        "POST, /api/tables, 201 400",
+        "GET, /api/tables/{id}, 200 404",
+        "PUT, /api/tables/{id}, 200 400 404",
+        "DELETE, /api/tables/{id}, 204 404",
+        "GET, /api/reservations, 200 400",
+        "POST, /api/reservations, 201 400 404 409",
+        "GET, /api/reservations/{id}, 200 404",
+        "PUT, /api/reservations/{id}, 200 400 404 409",
+        "DELETE, /api/reservations/{id}, 204 404"
+    })
+    void documentsRealOutcomes_OnLegacyRoutes(String method, String path, String statuses)
+            throws Exception {
         ResultActions result = mockMvc.perform(get(SPEC_URL));
 
-        result.andExpect(jsonPath(tables + ".get.responses.keys()")
-                        .value(containsInAnyOrder("200")))
-                .andExpect(jsonPath(tables + ".post.responses.keys()")
-                        .value(containsInAnyOrder("201", "400")))
-                .andExpect(jsonPath(table + ".get.responses.keys()")
-                        .value(containsInAnyOrder("200", "404")))
-                .andExpect(jsonPath(table + ".put.responses.keys()")
-                        .value(containsInAnyOrder("200", "400", "404")))
-                .andExpect(jsonPath(table + ".delete.responses.keys()")
-                        .value(containsInAnyOrder("204", "404")));
+        result.andExpect(jsonPath(operation(method, path) + ".responses.keys()")
+                .value(containsInAnyOrder(statuses.split(" "))));
     }
 
-    @Test
-    void documentsRealOutcomes_OnLegacyReservationRoutes() throws Exception {
-        String reservations = "$.paths['/api/reservations']";
-        String reservation = "$.paths['/api/reservations/{id}']";
-
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({
+        "POST, /api/reservations",
+        "PUT, /api/reservations/{id}"
+    })
+    void namesSlotTaken_OnLegacyReservationWrite(String method, String path) throws Exception {
         ResultActions result = mockMvc.perform(get(SPEC_URL));
 
-        result.andExpect(jsonPath(reservations + ".get.responses.keys()")
-                        .value(containsInAnyOrder("200", "400")))
-                .andExpect(jsonPath(reservations + ".post.responses.keys()")
-                        .value(containsInAnyOrder("201", "400", "404", "409")))
-                .andExpect(jsonPath(reservation + ".get.responses.keys()")
-                        .value(containsInAnyOrder("200", "404")))
-                .andExpect(jsonPath(reservation + ".put.responses.keys()")
-                        .value(containsInAnyOrder("200", "400", "404", "409")))
-                .andExpect(jsonPath(reservation + ".delete.responses.keys()")
-                        .value(containsInAnyOrder("204", "404")));
+        result.andExpect(jsonPath(operation(method, path) + ".responses['409'].description")
+                .value(containsString("SLOT_TAKEN")));
     }
 
-    @Test
-    void namesSlotTaken_OnLegacyReservationWrites() throws Exception {
-        String conflict = ".responses['409'].description";
-
+    @ParameterizedTest(name = "POST {0}")
+    @ValueSource(strings = {"/api/tables", "/api/reservations"})
+    void documentsLocationHeader_OnLegacyCreate(String path) throws Exception {
         ResultActions result = mockMvc.perform(get(SPEC_URL));
 
-        result.andExpect(jsonPath("$.paths['/api/reservations'].post" + conflict)
-                        .value(containsString("SLOT_TAKEN")))
-                .andExpect(jsonPath("$.paths['/api/reservations/{id}'].put" + conflict)
-                        .value(containsString("SLOT_TAKEN")));
-    }
-
-    @Test
-    void documentsLocationHeader_OnLegacyCreates() throws Exception {
-        ResultActions result = mockMvc.perform(get(SPEC_URL));
-
-        result.andExpect(jsonPath("$.paths['/api/tables'].post.responses['201'].headers.keys()")
-                        .value(containsInAnyOrder("Location")))
-                .andExpect(jsonPath("$.paths['/api/reservations'].post.responses['201']"
-                        + ".headers.keys()").value(containsInAnyOrder("Location")));
+        result.andExpect(jsonPath(operation("POST", path) + ".responses['201'].headers.keys()")
+                .value(containsInAnyOrder("Location")));
     }
 
     /**
@@ -187,5 +173,9 @@ class ApiSpecTest {
         String committed = Files.readString(COMMITTED_SPEC);
 
         JSONAssert.assertEquals(committed, generated, JSONCompareMode.STRICT);
+    }
+
+    private static String operation(String method, String path) {
+        return "$.paths['" + path + "']." + method.toLowerCase(Locale.ROOT);
     }
 }

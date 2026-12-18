@@ -9,7 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -71,38 +75,43 @@ class BookingRulesApiTest {
         result.andExpect(status().isCreated());
     }
 
-    @Test
-    void rejectsBooking_OnPost_WhenFieldsAreMissingOrInvalid() throws Exception {
-        String invalid = """
-                {"tableId":3,"partySize":0,"guestName":"   "}
-                """;
-
-        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), invalid));
+    @ParameterizedTest(name = "{0} is missing or invalid")
+    @MethodSource("bookingsWithOneBadField")
+    void rejectsBooking_OnPost_WhenOneFieldIsMissingOrInvalid(String field, String body)
+            throws Exception {
+        ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 
         result.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.fields.date").exists())
-                .andExpect(jsonPath("$.fields.time").exists())
-                .andExpect(jsonPath("$.fields.partySize").exists())
-                .andExpect(jsonPath("$.fields.guestName").exists())
-                .andExpect(jsonPath("$.fields.phone").exists());
+                .andExpect(jsonPath("$.fields." + field).exists());
+    }
+
+    private static Stream<Arguments> bookingsWithOneBadField() {
+        return Stream.of(
+                Arguments.of("date", BOOKING.replace("\"date\":\"2026-12-24\",", "")),
+                Arguments.of("time", BOOKING.replace("\"time\":\"19:30\",", "")),
+                Arguments.of("partySize",
+                        BOOKING.replace("\"partySize\":3", "\"partySize\":0")),
+                Arguments.of("guestName",
+                        BOOKING.replace("\"guestName\":\"Test Guest\"", "\"guestName\":\"   \"")),
+                Arguments.of("phone", BOOKING.replace(",\"phone\":\"0200000000\"", "")));
     }
 
     @Test
     void storesTrimmedGuestNameAndPhone_OnPost_WhenTheyHaveSurroundingSpaces() throws Exception {
-        String padded = BOOKING.replace("\"Yaa Boateng\"", "\"  Yaa Boateng \"")
-                .replace("\"0209988776\"", "\" 0209988776  \"");
+        String padded = BOOKING.replace("\"Test Guest\"", "\"  Test Guest \"")
+                .replace("\"0200000000\"", "\" 0200000000  \"");
 
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), padded));
 
         result.andExpect(status().isCreated())
-                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"))
-                .andExpect(jsonPath("$.phone").value("0209988776"));
+                .andExpect(jsonPath("$.guestName").value("Test Guest"))
+                .andExpect(jsonPath("$.phone").value("0200000000"));
     }
 
     @Test
     void createsBooking_OnPost_WhenGuestNameIsExactlyAtLimit() throws Exception {
-        String body = BOOKING.replace("Yaa Boateng", "Y".repeat(MAX_NAME_LENGTH));
+        String body = BOOKING.replace("Test Guest", "Y".repeat(MAX_NAME_LENGTH));
 
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 
@@ -111,7 +120,7 @@ class BookingRulesApiTest {
 
     @Test
     void rejectsBooking_OnPost_WhenGuestNameIsLongerThanLimit() throws Exception {
-        String body = BOOKING.replace("Yaa Boateng", "Y".repeat(MAX_NAME_LENGTH + 1));
+        String body = BOOKING.replace("Test Guest", "Y".repeat(MAX_NAME_LENGTH + 1));
 
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 
@@ -121,17 +130,17 @@ class BookingRulesApiTest {
 
     @Test
     void createsBooking_OnPost_WhenPhoneIsInInternationalFormat() throws Exception {
-        String body = BOOKING.replace("0209988776", "+233 20 998 8776");
+        String body = BOOKING.replace("0200000000", "+233 20 000 0000");
 
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 
         result.andExpect(status().isCreated())
-                .andExpect(jsonPath("$.phone").value("+233 20 998 8776"));
+                .andExpect(jsonPath("$.phone").value("+233 20 000 0000"));
     }
 
     @Test
     void rejectsBooking_OnPost_WhenPhoneIsNotAPhoneNumber() throws Exception {
-        String body = BOOKING.replace("0209988776", "call me maybe");
+        String body = BOOKING.replace("0200000000", "call me maybe");
 
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 
@@ -142,7 +151,7 @@ class BookingRulesApiTest {
 
     @Test
     void rejectsBooking_OnPost_WhenPhoneIsTooShort() throws Exception {
-        String body = BOOKING.replace("0209988776", "020998");
+        String body = BOOKING.replace("0200000000", "020998");
 
         ResultActions result = mockMvc.perform(postBooking(newIdempotencyKey(), body));
 

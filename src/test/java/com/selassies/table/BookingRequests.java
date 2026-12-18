@@ -12,7 +12,7 @@ final class BookingRequests {
     static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
     static final String BOOKING = """
             {"tableId":3,"date":"2026-12-24","time":"19:30","partySize":3,
-             "guestName":"Yaa Boateng","phone":"0209988776"}
+             "guestName":"Test Guest","phone":"0200000000"}
             """;
 
     private BookingRequests() {

@@ -160,10 +160,10 @@ class ConcurrentBookingTest {
     }
 
     private static BookingRequest bookingOn(LocalDate date) {
-        return new BookingRequest(TABLE, date, TIME, 3, "Yaa Boateng", "0209988776");
+        return new BookingRequest(TABLE, date, TIME, 3, "Test Guest", "0200000000");
     }
 
     private static ReservationRequest reservationOn(LocalDate date) {
-        return new ReservationRequest(TABLE, date, TIME, 2, "Kofi Mensah", "0201234567");
+        return new ReservationRequest(TABLE, date, TIME, 2, "Second Guest", "0200000001");
     }
 }

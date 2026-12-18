@@ -43,7 +43,7 @@ curl -i -X POST http://localhost:8080/api/bookings \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: $KEY" \
   -d '{"tableId": 3, "date": "2026-12-24", "time": "19:30", "partySize": 3,
-       "guestName": "Yaa Boateng", "phone": "0209988776"}'
+       "guestName": "Test Guest", "phone": "0200000000"}'
 ```
 
 Set `date` to a day from today up to 90 days ahead. A date in the past, or further ahead,
@@ -143,7 +143,7 @@ is a snapshot, and the booking response is what decides. [Design note, section 7
 
 ## Tests
 
-120 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
+148 tests, with 100% of lines and branches covered and the build enforcing it. The concurrency
 tests send simultaneous requests for 50 rounds. The main safeguards were broken on purpose to
 check that the tests catch it. The [coverage note](docs/coverage-note.md) explains what the
 number does and does not prove.

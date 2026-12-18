@@ -113,6 +113,15 @@ class AvailabilityApiTest {
     }
 
     @Test
+    void rejectsLookup_WhenDateIsBeyondTheFurthestBookableDate() throws Exception {
+        ResultActions result = mockMvc.perform(get("/api/tables/availability")
+                .param("date", "2027-03-21").param("time", "19:30").param("partySize", "2"));
+
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.date").exists());
+    }
+
+    @Test
     void rejectsLookup_WhenStartIsAfterLastSeating() throws Exception {
         ResultActions result = mockMvc.perform(availability("22:01", "2"));
 

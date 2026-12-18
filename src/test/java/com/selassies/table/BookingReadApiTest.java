@@ -37,7 +37,7 @@ class BookingReadApiTest {
 
         result.andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"))
+                .andExpect(jsonPath("$.guestName").value("Test Guest"))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
 
