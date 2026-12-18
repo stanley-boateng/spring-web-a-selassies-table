@@ -23,6 +23,7 @@ public class SlotOccupancy {
         this.reservations = reservations;
     }
 
+    /** Whether any confirmed booking or legacy reservation overlaps the seating. */
     public boolean isTaken(Seating seating) {
         return isTaken(seating, reservation -> false);
     }

@@ -10,8 +10,10 @@ import java.util.List;
  */
 public interface BookingHistory {
 
+    /** Adds a CREATED event holding the booking as it was saved. */
     void recordCreated(Booking booking);
 
+    /** Adds a CANCELLED event holding the booking as it was cancelled. */
     void recordCancelled(Booking booking);
 
     /** The events of one booking, oldest first. */

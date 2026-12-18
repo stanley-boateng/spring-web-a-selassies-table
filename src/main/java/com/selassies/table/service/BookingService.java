@@ -14,6 +14,10 @@ import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
+/**
+ * Creates, reads and cancels bookings, and reports their history. Cancelling keeps the booking
+ * and records an event instead of removing it.
+ */
 @Service
 public class BookingService {
 

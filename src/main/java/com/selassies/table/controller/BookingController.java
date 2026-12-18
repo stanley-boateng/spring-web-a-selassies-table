@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+/** Serves the booking endpoints under {@code /api/bookings}. */
 @RestController
 @RequestMapping("/api/bookings")
 public class BookingController implements BookingApi {

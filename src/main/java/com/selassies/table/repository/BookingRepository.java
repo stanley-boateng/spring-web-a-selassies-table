@@ -11,12 +11,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Keeps bookings in memory, confirmed and cancelled alike, and gives each a new id when it is
+ * added. Contents are lost on restart.
+ */
 @Repository
 public class BookingRepository {
 
     private final Map<Long, Booking> store = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
 
+    /** Stores the booking under the next free id and returns it with that id. */
     public Booking add(Booking booking) {
         Booking saved = booking.withId(sequence.incrementAndGet());
         store.put(saved.id(), saved);

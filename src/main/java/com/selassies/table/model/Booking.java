@@ -17,6 +17,7 @@ public record Booking(
         String phone,
         BookingStatus status) {
 
+    /** Returns a new, unsaved booking (no id) that is confirmed. */
     public static Booking confirmed(Long tableId, LocalDate date, LocalTime time,
                                     int partySize, String guestName, String phone) {
         return new Booking(null, tableId, date, time, partySize, guestName, phone,
@@ -27,6 +28,7 @@ public record Booking(
         return status == BookingStatus.CANCELLED;
     }
 
+    /** Returns a copy of this booking marked cancelled; this booking is unchanged. */
     public Booking cancelled() {
         return new Booking(id, tableId, date, time, partySize, guestName, phone,
                 BookingStatus.CANCELLED);
@@ -44,10 +46,12 @@ public record Booking(
         return this;
     }
 
+    /** Returns the table, date and start time this booking holds. */
     public Seating seating() {
         return new Seating(tableId, date, time);
     }
 
+    /** Returns a copy of this booking with the given id; this booking is unchanged. */
     public Booking withId(Long newId) {
         return new Booking(newId, tableId, date, time, partySize, guestName, phone, status);
     }

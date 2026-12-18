@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Repository;
 
+/** Keeps one record per Idempotency-Key in memory; contents are lost on restart. */
 @Repository
 public class IdempotencyRepository {
 
@@ -30,6 +31,7 @@ public class IdempotencyRepository {
         return store.replace(expected.key(), expected, replacement);
     }
 
+    /** Stores the record, replacing whatever was held for its key. */
     public void save(IdempotencyRecord idempotencyRecord) {
         store.put(idempotencyRecord.key(), idempotencyRecord);
     }
